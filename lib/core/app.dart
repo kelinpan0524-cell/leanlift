@@ -77,6 +77,7 @@ class AppContainer {
     int? hrSessionId;
     Future<void>? hrFlush;
     session.onCardChanged = (card) {
+      if (_disposed) return;
       if (card.active) {
         unawaited(notify.showTrainingCard(card));
         if (hrSessionId == null) {
@@ -114,6 +115,7 @@ class AppContainer {
     notify.onWeeklyRecapTap = requestWeeklyRecap;
     // 空闲提醒：人在屏上走 App 内横幅，离开前台才发系统通知
     session.onIdleNudge = (minutes) async {
+      if (_disposed) return;
       if (_inForeground) {
         session.showFocusBanner(
           tx('你已运动 $minutes 分钟了，回来继续！',
@@ -127,6 +129,7 @@ class AppContainer {
     // 区间阈值判断），这里只负责播——原生 ToneGenerator 按层选音调。
     // 仅耳机偏好在这里读（Settings 实时值），没接耳机时原生侧静默跳过。
     session.onRestCue = (cue) {
+      if (_disposed) return;
       unawaited(
           notify.playRestCue(cue, headphoneOnly: settings.restCueHeadphoneOnly));
     };
@@ -137,6 +140,7 @@ class AppContainer {
     // 结果留给首页弹一次提示（pendingAutoShiftDates）。
     autoShift = AutoShiftService(planRepo, prefs);
     session.onSessionClosed = () {
+      if (_disposed) return;
       diag.log('session', 'closed');
       unawaited(trainReminders.reschedule());
       // 收工/放弃后补排周复盘提醒（训练中曾被抑制）。
@@ -148,20 +152,17 @@ class AppContainer {
       }
     };
     session.onSessionRated = () {
+      if (_disposed) return;
       // 自评是收工后才点的：稍等 2 秒合并连点，再补一份带自评的快照。
       if (settings.autoBackupEnabled) {
         autoBackup.scheduleSnapshot(delay: const Duration(seconds: 2));
       }
     };
-    planRepo.addListener(() {
-      unawaited(trainReminders.reschedule());
-      // AI 词表同步（2026-09-29）：计划变化（AI 保存/编辑器增删）会让
-      // exercise_meta 沉淀动作变化，重灌一次让 AI 引用到最新动作库。
-      unawaited(_syncAiSedimentLibrary());
-    });
+    planRepo.addListener(_onPlanRepoChanged);
     // 生命周期：条目 2 双通道互斥——人在屏上时休息到点只走屏内提示，
     // 离开前台才交回系统精确提醒；两通道互不重复。
-    WidgetsBinding.instance.addObserver(_LifecycleHook(this));
+    _lifecycleHook = _LifecycleHook(this);
+    WidgetsBinding.instance.addObserver(_lifecycleHook);
   }
 
   final SharedPreferences prefs;
@@ -180,6 +181,11 @@ class AppContainer {
   late final TrainingReminderService trainReminders;
   late final AutoShiftService autoShift;
   late final HeartRateService hr;
+  late final _LifecycleHook _lifecycleHook;
+
+  bool _initialized = false;
+  bool _disposed = false;
+  Future<void>? _initInFlight;
 
   /// 本次启动自动顺延掉的训练日（首页读过一次即清空；空 = 无提示）。
   List<DateTime> pendingAutoShiftDates = const [];
@@ -218,6 +224,7 @@ class AppContainer {
   }
 
   Future<void> _applyWeeklyRecapSchedule() async {
+    if (_disposed) return;
     if (!settings.weeklyRecapReminderOn || session.hasActive) {
       await notify.cancelWeeklyRecap();
       return;
@@ -226,6 +233,14 @@ class AppContainer {
       weekday: settings.weeklyRecapWeekday,
       minutesOfDay: settings.weeklyRecapMinOfDay,
     );
+  }
+
+  void _onPlanRepoChanged() {
+    if (_disposed || !_initialized) return;
+    unawaited(trainReminders.reschedule());
+    // AI 词表同步（2026-09-29）：计划变化（AI 保存/编辑器增删）会让
+    // exercise_meta 沉淀动作变化，重灌一次让 AI 引用到最新动作库。
+    unawaited(_syncAiSedimentLibrary());
   }
 
   bool _inForeground = true;
@@ -239,6 +254,7 @@ class AppContainer {
   ///   不在训练中才真正停服务，不留僵尸通知。
   /// 用户主动断开的判断在 HeartRateService 内，这里只跟状态。
   void _onHrChanged() {
+    if (_disposed) return;
     final link = hr.link;
     if (link == _lastHrLink) return;
     final previous = _lastHrLink;
@@ -255,6 +271,7 @@ class AppContainer {
   }
 
   void _onNotifAction(String action) {
+    if (_disposed) return;
     final s = session;
     if (!s.hasActive) return;
     switch (action) {
@@ -270,6 +287,7 @@ class AppContainer {
   }
 
   void onAppLifecycleChanged(AppLifecycleState state) {
+    if (_disposed) return;
     if (state.name != _lastLifecycle) {
       _lastLifecycle = state.name;
       diag.log('lifecycle', state.name);
@@ -296,16 +314,29 @@ class AppContainer {
     }
   }
 
-  Future<void> init() async {
-    // 通知插件初始化不挡首帧（只有进休息倒计时才需要），失败静默重试
-    unawaited(notify.init().catchError((Object e) {}));
-    // 局域网桥常驻自启：只在「用户开过常驻 且 当前就在记住的局域网」时生效，
-    // 其余情况安静跳过。失败也不挡启动（用户手动开时会看到具体报错）。
-    unawaited(bridge.maybeAutoStart().catchError((Object e) => false));
+  Future<void> init() {
+    if (_disposed) {
+      return Future<void>.error(StateError('AppContainer has been disposed'));
+    }
+    if (_initialized) return Future<void>.value();
+    final existing = _initInFlight;
+    if (existing != null) return existing;
+    final f = _doInit();
+    _initInFlight = f;
+    return f.whenComplete(() {
+      if (identical(_initInFlight, f)) _initInFlight = null;
+    });
+  }
+
+  Future<void> _doInit() async {
     await ensureFirstRunSeeded();
+    if (_disposed) return;
     await planRepo.reload();
+    if (_disposed) return;
     await _syncAiSedimentLibrary();
+    if (_disposed) return;
     await session.restore();
+    if (_disposed) return;
     diag.log(
       'session',
       session.hasActive
@@ -322,31 +353,32 @@ class AppContainer {
         if (missed.isNotEmpty) pendingAutoShiftDates = missed;
       } catch (_) {}
     }
-    // 练前提醒：计划加载完成后排一轮（planRepo 监听会覆盖后续变化）
+    if (_disposed) return;
+    _initialized = true;
+    // 以下后台副作用只在核心存储初始化完成后启动一次，避免失败重试时重复
+    // 挂起通知插件、局域网桥端口或自动备份任务。
+    unawaited(notify.init().catchError((Object e) {}));
+    unawaited(bridge.maybeAutoStart().catchError((Object e) => false));
     unawaited(trainReminders.reschedule());
-    // 周复盘提醒：会话恢复后再排（有活跃训练时 reschedule 会跳过，
-    // 避免训练中弹出的周复盘通知打断训练）。
-    unawaited(rescheduleWeeklyRecap());
+    unawaited(rescheduleWeeklyRecap().catchError((Object _) {}));
     // 自动备份补档：距上次快照满 24 小时（或从未备份）且无活跃训练时，启动时补一份。
     // 训练中跳过启动备份，避免 SQLite 序列化快照争夺恢复窗口 I/O。
     if (settings.autoBackupEnabled && !session.hasActive) {
       unawaited(autoBackup.maybeSnapshotOnLaunch().catchError((Object e) {
-        autoBackup.recordError(e);
+        if (!_disposed) autoBackup.recordError(e);
         return null;
       }));
     }
     // 联网补写飞书离线队列（失败静默，下轮再试）
-    unawaited(lark.retryPending());
+    unawaited(lark.retryPending().catchError((Object _) => 0));
   }
 
-  /// 首启播种：动作库为空时写入全量内置动作的肌群/器械标注。
-  /// 只按"表为空"判断、不做每次启动重写——exercise_meta 的 upsert 是整行
-  /// REPLACE，老用户在编辑器里改过的肌群标注不能被启动时静默重置；
+  /// 首启播种：动作库为空时在单事务内原子写入全量内置动作的肌群/器械标注。
+  /// 只按"表为空"判断、不做每次启动重写——老用户在编辑器里改过的肌群标注不能被
+  /// 启动时静默重置；中途失败整体回滚（表保持为空，重试可完整补齐）；
   /// 引导页选了「先不选」的用户也由此拿到完整动作库（挑选页/热力图可用）。
   Future<void> ensureFirstRunSeeded() async {
-    if (await db.exerciseMetaCount() == 0) {
-      await planRepo.seedExerciseLibrary();
-    }
+    await planRepo.seedExerciseLibraryIfEmpty();
   }
 
   /// AI 词表同步（2026-09-29）：把 exercise_meta 里内置词表之外的用户沉淀
@@ -402,6 +434,21 @@ class AppContainer {
   }
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    WidgetsBinding.instance.removeObserver(_lifecycleHook);
+    onWeeklyRecapRequested = null;
+    notify.onNotifAction = null;
+    notify.onWeeklyRecapTap = null;
+    session.onEnterFocus = null;
+    session.onExitFocus = null;
+    session.onRestAlarmChanged = null;
+    session.onCardChanged = null;
+    session.onIdleNudge = null;
+    session.onRestCue = null;
+    session.onSessionClosed = null;
+    session.onSessionRated = null;
+    planRepo.removeListener(_onPlanRepoChanged);
     autoBackup.dispose();
     hr.removeListener(_onHrChanged);
     hr.dispose();

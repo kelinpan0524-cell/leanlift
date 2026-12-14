@@ -106,114 +106,129 @@ class _HomePageState extends State<HomePage> {
       onRefresh: _refresh,
       color: AppTheme.primary,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        // SectionCard 自身已带 horizontal: 16 的 Card 外边距；这里不再叠加 16dp，
+        // 让今日主卡、周打卡条与次级入口全页统一对齐到 16dp 边缘。
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
         children: [
           _weekDots(today),
-          const SizedBox(height: 16),
-          // AI 教练唯一入口（2026-09-26 Arono 需求）：首页置顶，不再散落在
-          // 数据页顶栏 / 设置页里。已配置=紫光晕大卡；未配置=低调一行直达
-          // 配置页（2026-09-29：装好即用的首页不常驻死路大卡，配好自动升级）
-          c.settings.aiConfigured
-              ? _aiCoachCard(context)
-              : _aiCoachHint(context),
+          const SizedBox(height: 10),
           if (repo.activePlan == null)
             _noPlanCard(c)
           else ...[
-            Text(dname(planName ?? ''),
-                style:
-                    const TextStyle(color: AppTheme.textDim, fontSize: 14)),
-            const SizedBox(height: 8),
+            if (planName != null && planName.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 2),
+                child: Text(
+                  dname(planName),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppTheme.textDim,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
             _todayCard(c, active, day),
           ],
-          const SizedBox(height: 16),
-          _weeklyRecapEntry(context),
           if (_lastSession != null) _lastSummaryCard(c),
+          const SizedBox(height: 6),
+          _weeklyRecapEntry(context),
+          // AI 教练与未配置提示放在今日训练下方：开练主操作永远在首屏最前面。
+          c.settings.aiConfigured
+              ? _aiCoachCard(context)
+              : _aiCoachHint(context),
         ],
       ),
     );
   }
 
-  /// AI 教练入口卡：问训练数据 / 对话排计划，点开进 AiCoachPage。
-  /// 排版贴 SectionCard 视觉；配色用 AI 专属紫（2026-09-26 设计翻新：
-  /// 借鉴 qoder/undraw 的"深底单紫"，紫=智能、绿=训练，全 App 统一），
-  /// 外加一圈淡紫光晕让唯一 AI 入口在首页里浮出来。
+  /// AI 教练入口卡：保留紫罗兰语义识别，去掉装饰光晕，放在今日主操作下方。
   Widget _aiCoachCard(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: AppTheme.glow(AppTheme.violet, alpha: 0.15, blur: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Material(
+        color: AppTheme.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: AppTheme.violet.withValues(alpha: 0.28)),
         ),
-        child: Material(
-          color: AppTheme.violet.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AiCoachPage()),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(children: [
-                const Icon(Icons.smart_toy_outlined,
-                    color: AppTheme.violetSoft),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tx('AI 教练', en: 'AI Coach'),
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 2),
-                      Text(
-                          tx('问训练数据 · 一句话排计划，一键存入 App',
-                              en: 'Ask your training data · build a plan in one sentence, save it in one tap'),
-                          style: const TextStyle(
-                              color: AppTheme.textDim, fontSize: 12)),
-                    ],
-                  ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AiCoachPage()),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: AppTheme.violet.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                const Icon(Icons.chevron_right, color: AppTheme.textDim),
-              ]),
-            ),
+                child: const Icon(
+                  Icons.smart_toy_outlined,
+                  size: 16,
+                  color: AppTheme.violetSoft,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tx('AI 教练', en: 'AI Coach'),
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(
+                        tx('问训练数据 · 一句话排计划，一键存入 App',
+                            en: 'Ask your training data · build a plan in one sentence, save it in one tap'),
+                        style: const TextStyle(
+                            color: AppTheme.textDim, fontSize: 12)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppTheme.textDim),
+            ]),
           ),
         ),
       ),
     );
   }
 
-  /// 未配置 AI 时的降级入口：去掉紫底与光晕，一行灰字直达 AI 配置页。
-  /// Settings.save 会 notifyListeners + shell 条件渲染切 tab 即重建，配置完成
-  /// 回到本页自动升级成紫卡；push 返回后手动 setState 覆盖同页返回的场景。
+  /// 未配置 AI 时的降级入口：安静的一行低优先级设置提示，不与今日开练争首屏。
   Widget _aiCoachHint(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         onTap: () async {
           await Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const AiSettingsPage()),
           );
           if (mounted) setState(() {});
         },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(children: [
-            const Icon(Icons.smart_toy_outlined,
-                size: 20, color: AppTheme.textDim),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                  tx('AI 教练 · 未配置，点此设置',
-                      en: 'AI Coach · not set up, tap to configure'),
-                  style: const TextStyle(
-                      color: AppTheme.textDim, fontSize: 14)),
-            ),
-            const Icon(Icons.chevron_right,
-                size: 20, color: AppTheme.textDim),
-          ]),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              const Icon(Icons.smart_toy_outlined,
+                  size: 18, color: AppTheme.textDim),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                    tx('AI 教练 · 未配置，点此设置',
+                        en: 'AI Coach · not set up, tap to configure'),
+                    style: const TextStyle(
+                        color: AppTheme.textDim, fontSize: 13.5)),
+              ),
+              const Icon(Icons.chevron_right,
+                  size: 18, color: AppTheme.textDim),
+            ]),
+          ),
         ),
       ),
     );
@@ -222,36 +237,71 @@ class _HomePageState extends State<HomePage> {
   Widget _weekDots(DateTime today) {
     final monday = mondayOf(today);
     final doneDates = _doneThisWeek.map((s) => s.date).toSet();
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(7, (i) {
-        final d = monday.add(Duration(days: i));
-        final label = ['一', '二', '三', '四', '五', '六', '日'][i];
-        final isToday = d.weekday == today.weekday;
-        final done = doneDates.contains(fmtDate(d));
-        return Column(
-          children: [
-            Text(tx('周$label',
-                en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: List.generate(7, (i) {
+          final d = monday.add(Duration(days: i));
+          final label = ['一', '二', '三', '四', '五', '六', '日'][i];
+          final isToday = d.weekday == today.weekday;
+          final done = doneDates.contains(fmtDate(d));
+          return Column(
+            children: [
+              Text(
+                tx('周$label',
+                    en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]),
                 style: TextStyle(
-                    fontSize: 12,
-                    color: isToday ? AppTheme.primary : AppTheme.textDim)),
-            const SizedBox(height: 6),
-            Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: done
-                    ? AppTheme.primary
-                    : isToday
-                        ? AppTheme.accent
-                        : AppTheme.cardHi,
+                  fontSize: 12,
+                  fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                  color: isToday
+                      ? (done ? AppTheme.primary : AppTheme.text)
+                      : AppTheme.textDim,
+                ),
               ),
-            ),
-          ],
-        );
-      }),
+              const SizedBox(height: 6),
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: done
+                      ? AppTheme.primary
+                      : (isToday ? AppTheme.cardHi : AppTheme.card),
+                  border: isToday
+                      ? Border.all(
+                          color: done ? AppTheme.text : AppTheme.accent,
+                          width: 1.5,
+                        )
+                      : Border.all(
+                          color: done
+                              ? AppTheme.primary
+                              : const Color(0x14FFFFFF),
+                        ),
+                ),
+                child: done
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 14,
+                        color: Color(0xFF06220F),
+                      )
+                    : (isToday
+                        ? Center(
+                            child: Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppTheme.accent,
+                              ),
+                            ),
+                          )
+                        : null),
+              ),
+            ],
+          );
+        }),
+      ),
     );
   }
 
@@ -407,13 +457,17 @@ class _HomePageState extends State<HomePage> {
         children: [
           Text(dname(day.title),
               style: const TextStyle(
-                  fontSize: 22, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
+                  fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
+          const SizedBox(height: 4),
           Text(
               tx('${exs.length} 个动作 · 约 ${_estimateMin(exs)} 分钟',
                   en: '${exs.length} exercises · ~${_estimateMin(exs)} min'),
-              style: const TextStyle(color: AppTheme.textDim)),
-          const SizedBox(height: 8),
+              style: const TextStyle(
+                color: AppTheme.textDim,
+                fontSize: 13.5,
+                fontFeatures: [FontFeature.tabularFigures()],
+              )),
+          const SizedBox(height: 10),
           ...exs.asMap().entries.map((entry) {
                 final i = entry.key;
                 final e = entry.value;
@@ -422,24 +476,41 @@ class _HomePageState extends State<HomePage> {
                         i, [for (final x in exs) x.supersetTag]) !=
                     null;
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Text(
-                      '${grouped ? '⇄ ' : '· '}${exname(e.name)} ${e.sets}×${e.repsMin}-${e.repsMax}',
-                      style: const TextStyle(fontSize: 15)),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${grouped ? '⇄ ' : ''}${exname(e.name)}',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.text,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${e.sets}×${e.repsMin}-${e.repsMax}',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppTheme.textDim,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               }),
           const SizedBox(height: 16),
           BigButton(
             label: tx('开始训练', en: 'Start Workout'),
-            height: 72,
+            height: 76,
             onPressed: (exs.isEmpty || _starting)
                 ? null
                 : () => _start(context, day, exs),
           ),
           // 「只有 20 分钟」（P2-D）：忙的时候练一点，而不是整场放弃。
-          // 精简清单由 shortSessionPlan 生成（复合优先/最多 3 个/每个 2 组/
-          // 休 90 秒），开练仍走 _start（开练前确认 → startFromDay 全链路），
-          // 会话挂今天的计划日，记录照常保存。下方小字说明会跳过什么。
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
@@ -450,19 +521,22 @@ class _HomePageState extends State<HomePage> {
               icon: const Icon(Icons.timer_outlined, size: 18),
               label: Text(tx('只有 20 分钟', en: 'Only 20 minutes')),
               style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52)),
+                minimumSize: const Size.fromHeight(50),
+                side: const BorderSide(color: Color(0x24FFFFFF)),
+              ),
             ),
           ),
           const SizedBox(height: 6),
           _shortSessionHint(exs),
           // 今天不练的出口（2026-09-29）：休息并把之后所有训练推一天。
-          // 低调文字按钮，不与开始训练抢视觉。
           Align(
             child: TextButton(
               onPressed: () => _shiftToday(context),
               style: TextButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4)),
+                minimumSize: const Size(48, 44),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              ),
               child: Text(
                   tx('今天休息？之后全部顺延一天',
                       en: 'Rest today? Shift all later by one'),
@@ -565,12 +639,15 @@ class _HomePageState extends State<HomePage> {
   /// 下周做什么」。低调一行，不与训练主操作抢视觉。
   Widget _weeklyRecapEntry(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Material(
         color: AppTheme.card,
-        borderRadius: BorderRadius.circular(14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0x0FFFFFFF)),
+        ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const WeeklyRecapPage()),
           ),
@@ -617,18 +694,29 @@ class _HomePageState extends State<HomePage> {
     final st = _lastStats!;
     return SectionCard(
       title: tx('上次训练', en: 'Last Workout'),
-      trailing: Text(s.date, style: const TextStyle(color: AppTheme.textDim)),
+      trailing: Text(
+        s.date,
+        style: const TextStyle(
+          color: AppTheme.textDim,
+          fontSize: 13,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(dname(s.planDayTitle),
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
               tx(
                   '总容量 ${fmtVolume(st.volume)} · ${st.workingSets} 个正式组 · ${s.durationMin} 分钟',
                   en: 'Total volume ${fmtVolume(st.volume)} · ${st.workingSets} working sets · ${s.durationMin} min'),
-              style: const TextStyle(color: AppTheme.textDim)),
+              style: const TextStyle(
+                color: AppTheme.textDim,
+                fontSize: 13.5,
+                fontFeatures: [FontFeature.tabularFigures()],
+              )),
         ],
       ),
     );

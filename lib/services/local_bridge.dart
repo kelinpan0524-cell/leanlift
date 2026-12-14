@@ -470,26 +470,41 @@ class LocalBridgeService extends ChangeNotifier {
 
   // ---------- 只读数据接口 ----------
 
-  /// AI 数据包（Markdown 文本，供 MCP 工具直接返回给模型）。
-  /// 复用 App 内「AI 教练」同一套数据组装，保证手机端和电脑端看到的一致。
-  Future<int> _summary(HttpRequest req) async {
-    final weeks = _intParam(req, 'weeks', fallback: 8, min: 1, max: 52);
-    final text = await _export.buildAiData(
-      weeks: weeks,
+  /// 只读组装 AI 数据包（Markdown 文本，复用 App 内「AI 教练」口径）。
+  /// 供 `/v1/summary` 与家庭私有同步快照共用，不写盘、不读偏好或诊断日志。
+  Future<String> buildSummaryMarkdown({int weeks = 8}) {
+    final clamped = weeks.clamp(1, 52);
+    return _export.buildAiData(
+      weeks: clamped,
       bodyWeightKg: bodyWeightKg?.call() ?? 0,
       planRepo: planRepo,
     );
-    return _text(req.response, 200, text);
   }
 
-  /// 训练记录明细（结构化 JSON，默认最近 [limit] 次）。
-  Future<int> _sessions(HttpRequest req) async {
-    final limit = _intParam(req, 'limit', fallback: 20, min: 1, max: 500);
-    final from = req.uri.queryParameters['from'];
-    final to = req.uri.queryParameters['to'];
+  /// 只读组装训练记录明细（与 `/v1/sessions` 响应体逐字段一致；不扩大局域网
+  /// 明文接口的自由文本暴露，故不含单组私有 note）。
+  Future<Map<String, dynamic>> buildSessionsPayload({
+    int limit = 20,
+    String? from,
+    String? to,
+  }) =>
+      _buildSessionsPayload(
+        limit: limit,
+        from: from,
+        to: to,
+        includeSetNotes: false,
+      );
+
+  Future<Map<String, dynamic>> _buildSessionsPayload({
+    required int limit,
+    String? from,
+    String? to,
+    required bool includeSetNotes,
+  }) async {
+    final clamped = limit.clamp(1, 500);
     final sessions = (from != null && to != null)
         ? await db.sessionsBetween(_validDate(from), _validDate(to))
-        : await db.recentSessions(limit: limit);
+        : await db.recentSessions(limit: clamped);
     final out = <Map<String, dynamic>>[];
     for (final s in sessions) {
       final ses = await db.sessionExercises(s.id!);
@@ -508,6 +523,8 @@ class LocalBridgeService extends ChangeNotifier {
               // 稳定身份键：MCP 端查历史时可原样回传，改名后仍能命中。
               'exerciseKey': se.exerciseKey,
               'kind': se.kind,
+              // 记录形态（v14）：'reps' | 'time' | 'reps_per_side'，避免计时秒数被当次数。
+              'logging': se.logging,
               'restSec': se.restSec,
               'target': '${se.targetSets}×${se.targetRepsMin}-${se.targetRepsMax}',
               'sets': [
@@ -515,6 +532,9 @@ class LocalBridgeService extends ChangeNotifier {
                   {
                     'weightKg': x.weightKg,
                     'reps': x.reps,
+                    // 计时组实际保持秒数（v14）：优先取 durationSec，老计时行回退 reps，非计时省略。
+                    'durationSec': ?(x.durationSec ??
+                        (se.logging == LoggingMode.time ? x.reps : null)),
                     'rir': x.rir,
                     // P0-C：rir 是真实观测（true）还是计划默认填充（false）
                     'rirRecorded': x.rirRecorded,
@@ -524,26 +544,29 @@ class LocalBridgeService extends ChangeNotifier {
                     // painArea 是中文数据键（与动作名/肌群名同约定）
                     'painLevel': x.painLevel,
                     'painArea': x.painArea,
+                    // 单组非空私有备注仅在显式钉扎的私有家庭快照中携带，绝不扩到局域网明文接口。
+                    if (includeSetNotes && x.note.trim().isNotEmpty)
+                      'note': x.note,
                   }
               ],
             }
         ],
       });
     }
-    return _json(req.response, 200, {'count': out.length, 'sessions': out});
+    return {'count': out.length, 'sessions': out};
   }
 
-  /// 今天/未来 7 天的计划安排（与首页「今日训练」同一口径）。
-  Future<int> _today(HttpRequest req) async {
+  /// 只读组装今天与未来 7 天的计划安排（与 `/v1/today` 响应体逐字段一致）。
+  Future<Map<String, dynamic>> buildTodayPayload() async {
     final repo = planRepo;
     final plan = await db.activePlan();
     if (plan == null || repo == null) {
-      return _json(req.response, 200, {
+      return {
         'date': fmtDate(DateTime.now()),
         'planName': null,
         'today': null,
         'next7': const [],
-      });
+      };
     }
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -574,12 +597,53 @@ class LocalBridgeService extends ChangeNotifier {
         ],
       });
     }
-    return _json(req.response, 200, {
+    return {
       'date': fmtDate(today),
       'planName': plan.name,
       'today': days.first,
       'next7': days,
-    });
+    };
+  }
+
+  /// 只读组装家用私有同步快照（纯内存组装，不写盘、不带偏好或诊断日志，
+  /// 且不要求开启局域网监听端口）。复用 `/v1/sessions?limit=100`、
+  /// `/v1/summary?weeks=8`、`/v1/today` 只读口径，并仅在此显式钉扎私有通道
+  /// 携带非空单组备注（无备注组结构与局域网 `/v1/sessions` 完全一致）。
+  Future<Map<String, dynamic>> buildHomeSnapshot() async {
+    final sessions = await _buildSessionsPayload(
+      limit: 100,
+      includeSetNotes: true,
+    );
+    final summary = await buildSummaryMarkdown(weeks: 8);
+    final plan = await buildTodayPayload();
+    return {
+      'api': apiVersion,
+      'sessions': sessions,
+      'summary': summary,
+      'plan': plan,
+    };
+  }
+
+  /// AI 数据包（Markdown 文本，供 MCP 工具直接返回给模型）。
+  /// 复用 App 内「AI 教练」同一套数据组装，保证手机端和电脑端看到的一致。
+  Future<int> _summary(HttpRequest req) async {
+    final weeks = _intParam(req, 'weeks', fallback: 8, min: 1, max: 52);
+    final text = await buildSummaryMarkdown(weeks: weeks);
+    return _text(req.response, 200, text);
+  }
+
+  /// 训练记录明细（结构化 JSON，默认最近 [limit] 次）。
+  Future<int> _sessions(HttpRequest req) async {
+    final limit = _intParam(req, 'limit', fallback: 20, min: 1, max: 500);
+    final from = req.uri.queryParameters['from'];
+    final to = req.uri.queryParameters['to'];
+    final payload = await buildSessionsPayload(limit: limit, from: from, to: to);
+    return _json(req.response, 200, payload);
+  }
+
+  /// 今天/未来 7 天的计划安排（与首页「今日训练」同一口径）。
+  Future<int> _today(HttpRequest req) async {
+    return _json(req.response, 200, await buildTodayPayload());
   }
 
   /// 单个动作的战绩：历史最高（PR）、上次成绩、最近若干组。

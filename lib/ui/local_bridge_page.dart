@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/lang.dart';
+import '../services/home_sync.dart';
 import '../services/local_bridge.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
+import 'widgets/home_sync_widgets.dart';
 
 /// 局域网连接（方案 B，2026-10-17 Arono）：手机当只读数据源，
 /// 电脑上的 AI（Claude 等）通过 MCP 代理读训练数据。
@@ -117,6 +119,7 @@ class _LocalBridgePageState extends State<LocalBridgePage> {
   @override
   Widget build(BuildContext context) {
     final b = app(context).bridge;
+    final homeSync = HomeSyncService.forBridge(b);
     return ListenableBuilder(
       listenable: b,
       builder: (context, _) => Scaffold(
@@ -127,11 +130,25 @@ class _LocalBridgePageState extends State<LocalBridgePage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
-              _introCard(),
+              HomeSyncSetupCard(service: homeSync),
               const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 6),
+                child: Text(
+                  tx('局域网只读连接（独立功能）',
+                      en: 'LAN Read-Only Bridge (Independent)'),
+                  style: const TextStyle(
+                    color: AppTheme.textDim,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
               _switchCard(b),
               const SizedBox(height: 12),
               _persistentCard(b),
+              const SizedBox(height: 12),
+              _introCard(),
               if (b.running) ...[
                 const SizedBox(height: 16),
                 _connectionCard(b),

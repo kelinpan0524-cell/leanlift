@@ -69,12 +69,13 @@ void main() {
   }
 
   test('AI 数据包：同义名的累计容量按稳定键合并成一行', () async {
-    Future<void> addSession(String date, String name) async {
+    Future<void> addSession(DateTime day, String name) async {
+      final base = day.millisecondsSinceEpoch;
       final s = await db.insertSession(Session(
-        date: date,
+        date: fmtDate(day),
         planDayTitle: '推日',
-        startedAt: 1000,
-        endedAt: 2000,
+        startedAt: base,
+        endedAt: base + 1200000,
         status: 'done',
       ));
       final se = await db.insertSessionExercise(SessionExercise(
@@ -89,12 +90,13 @@ void main() {
         weightKg: 60,
         reps: 8,
         kind: SetKind.working,
-        doneAt: 1500,
+        doneAt: base + 600000,
       ));
     }
 
-    await addSession('2026-10-17', '杠铃卧推');
-    await addSession('2026-10-18', '平板卧推');
+    final now = DateTime.now();
+    await addSession(DateTime(now.year, now.month, now.day - 2, 10), '杠铃卧推');
+    await addSession(DateTime(now.year, now.month, now.day - 1, 10), '平板卧推');
     final ai = await ExportService(db).buildAiData();
     final section = ai
         .split('## 各动作累计容量（kg）')
@@ -110,12 +112,13 @@ void main() {
   });
 
   test('AI 数据包：不同身份共用展示名时不被并成一桶', () async {
-    Future<void> add(String date, String key) async {
+    Future<void> add(DateTime day, String key) async {
+      final base = day.millisecondsSinceEpoch;
       final s = await db.insertSession(Session(
-        date: date,
+        date: fmtDate(day),
         planDayTitle: '推日',
-        startedAt: 1000,
-        endedAt: 2000,
+        startedAt: base,
+        endedAt: base + 1200000,
         status: 'done',
       ));
       final se = await db.insertSessionExercise(SessionExercise(
@@ -131,12 +134,13 @@ void main() {
         weightKg: 60,
         reps: 8,
         kind: SetKind.working,
-        doneAt: 1500,
+        doneAt: base + 600000,
       ));
     }
 
-    await add('2026-10-17', '杠铃卧推');
-    await add('2026-10-18', 'barbell_bench_press');
+    final now = DateTime.now();
+    await add(DateTime(now.year, now.month, now.day - 2, 10), '杠铃卧推');
+    await add(DateTime(now.year, now.month, now.day - 1, 10), 'barbell_bench_press');
     final ai = await ExportService(db).buildAiData();
     final section = ai
         .split('## 各动作累计容量（kg）')

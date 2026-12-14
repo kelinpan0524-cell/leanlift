@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../core/app.dart';
 import '../l10n/lang.dart';
+import '../services/home_sync.dart';
 import 'history_page.dart';
 import 'home_page.dart';
+import 'local_bridge_page.dart';
 import 'plan_page.dart';
 import 'settings_page.dart';
 import 'stats_page.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
+import 'widgets/home_sync_widgets.dart';
 
 /// 主框架：底部导航（今日 / 计划 / 历史 / 数据 / 设置）。
 class HomeShell extends StatefulWidget {
@@ -17,8 +21,11 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _index = 0;
+  AppContainer? _container;
+  HomeSyncService? _homeSync;
+  Listenable? _reminderListenable;
 
   static const _pages = <Widget>[
     HomePage(),
@@ -29,8 +36,51 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final c = app(context);
+    if (!identical(_container, c)) {
+      _container = c;
+      final sync = HomeSyncService.forBridge(c.bridge);
+      _homeSync = sync;
+      _reminderListenable = Listenable.merge([sync, c.session]);
+      sync.onColdOpen(workoutActive: c.session.hasActive);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final c = _container;
+    final sync = _homeSync;
+    if (c == null || sync == null) return;
+    sync.handleAppLifecycle(state, workoutActive: c.session.hasActive);
+  }
+
+  void _openHomeSyncSetup() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const LocalBridgePage()),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final s = app(context).settings;
+    final c = app(context);
+    final s = c.settings;
+    final sync = _homeSync ?? HomeSyncService.forBridge(c.bridge);
+    final listenable =
+        _reminderListenable ?? Listenable.merge([sync, c.session]);
     return Scaffold(
       backgroundColor: AppTheme.bg,
       // 条件渲染（非 IndexedStack）：切 tab 时页面重建并重新查询，
@@ -38,7 +88,19 @@ class _HomeShellState extends State<HomeShell> {
       body: SafeArea(
         top: true,
         bottom: false,
-        child: _pages[_index],
+        child: Column(
+          children: [
+            ListenableBuilder(
+              listenable: listenable,
+              builder: (context, _) => HomeSyncReminderBanner(
+                service: sync,
+                workoutActive: c.session.hasActive,
+                onOpenSetup: _openHomeSyncSetup,
+              ),
+            ),
+            Expanded(child: _pages[_index]),
+          ],
+        ),
       ),
       bottomNavigationBar: AnimatedBuilder(
         // 设置入口红点：启动静默检查发现新版时点亮（只提示，不弹窗）

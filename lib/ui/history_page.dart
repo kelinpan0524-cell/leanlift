@@ -82,46 +82,59 @@ class _HistoryPageState extends State<HistoryPage> {
     final today = fmtDate(DateTime.now());
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      // Card / SectionCard 自身已带 horizontal: 16 外边距；这里不再叠加，
+      // 给 7 列月历格子留出更宽裕的单手触控宽度，并与下方明细卡边缘对齐。
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              onPressed: () {
-                setState(() {
-                  _month = DateTime(_month.year, _month.month - 1, 1);
-                  _selected = null; // 切月清空选中，避免跨月残留
-                  _loading = true;
-                });
-                _load();
-              },
-              icon: const Icon(Icons.chevron_left),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              tx('${_month.year} 年 ${_month.month} 月',
-                  en: '${_month.year}-${_month.month}'),
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              onPressed: () {
-                setState(() {
-                  _month = DateTime(_month.year, _month.month + 1, 1);
-                  _selected = null;
-                  _loading = true;
-                });
-                _load();
-              },
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                tooltip: tx('上个月', en: 'Previous month'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: () {
+                  setState(() {
+                    _month = DateTime(_month.year, _month.month - 1, 1);
+                    _selected = null; // 切月清空选中，避免跨月残留
+                    _loading = true;
+                  });
+                  _load();
+                },
+                icon: const Icon(Icons.chevron_left),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                tx('${_month.year} 年 ${_month.month} 月',
+                    en: '${_month.year}-${_month.month}'),
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: tx('下个月', en: 'Next month'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: () {
+                  setState(() {
+                    _month = DateTime(_month.year, _month.month + 1, 1);
+                    _selected = null;
+                    _loading = true;
+                  });
+                  _load();
+                },
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
             child: Column(
               children: [
                 Row(
@@ -134,6 +147,7 @@ class _HistoryPageState extends State<HistoryPage> {
                             style: const TextStyle(
                               color: AppTheme.textDim,
                               fontSize: 12,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -142,18 +156,77 @@ class _HistoryPageState extends State<HistoryPage> {
                 ),
                 const SizedBox(height: 8),
                 ..._calendarRows(daysInMonth, firstWeekday, today),
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 14,
+                  runSpacing: 4,
+                  children: [
+                    _calendarLegendItem(
+                      label: tx('已练', en: 'Trained'),
+                      swatch: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppTheme.primary,
+                        ),
+                      ),
+                    ),
+                    _calendarLegendItem(
+                      label: tx('今天', en: 'Today'),
+                      swatch: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppTheme.accent,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    _calendarLegendItem(
+                      label: tx('已选', en: 'Selected'),
+                      swatch: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: AppTheme.primary,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 6),
                 Text(
                   tx('点日期看当天明细 · 长按下方训练卡可删除误记的记录',
                       en: 'Tap a date for details · Long-press a workout card below to delete it'),
-                  style: const TextStyle(color: AppTheme.textDim, fontSize: 11),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppTheme.textDim, fontSize: 12),
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         ..._dayDetailSections(),
+      ],
+    );
+  }
+
+  Widget _calendarLegendItem({required String label, required Widget swatch}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        swatch,
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(color: AppTheme.textDim, fontSize: 11.5),
+        ),
       ],
     );
   }
@@ -165,36 +238,93 @@ class _HistoryPageState extends State<HistoryPage> {
       final cells = <Widget>[];
       for (var i = 0; i < 7; i++, cell++) {
         if (cell < 1 || cell > daysInMonth) {
-          cells.add(const Expanded(child: SizedBox(height: 44)));
+          cells.add(const Expanded(child: SizedBox(height: 48)));
           continue;
         }
         final d = fmtDate(DateTime(_month.year, _month.month, cell));
         final has = _byDate.containsKey(d);
         final isToday = d == today;
+        final isSelected = _selected == d;
+        final Color? fillColor = isSelected
+            ? AppTheme.primary
+            : (has
+                ? AppTheme.primary.withValues(alpha: 0.16)
+                : (isToday ? AppTheme.cardHi : null));
+        final BoxBorder? border = isSelected && isToday
+            ? Border.all(color: AppTheme.text, width: 2)
+            : (isToday
+                ? Border.all(color: AppTheme.accent, width: 1.5)
+                : (has && !isSelected
+                    ? Border.all(
+                        color: AppTheme.primary.withValues(alpha: 0.4),
+                        width: 1,
+                      )
+                    : null));
+        final Color numColor = isSelected
+            ? const Color(0xFF06220F)
+            : (has
+                ? AppTheme.primary
+                : (isToday
+                    ? AppTheme.text
+                    : AppTheme.textDim.withValues(alpha: 0.72)));
+        final Color? dotColor = isSelected
+            ? const Color(0xFF06220F)
+            : (has ? AppTheme.primary : (isToday ? AppTheme.accent : null));
+
         cells.add(
           Expanded(
-            child: GestureDetector(
-              onTap: has ? () => _selectDate(d) : null,
-              child: Container(
-                height: 44,
-                margin: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: has
-                      ? AppTheme.primary.withValues(alpha: 0.18)
-                      : (isToday ? AppTheme.cardHi : null),
-                  borderRadius: BorderRadius.circular(10),
-                  border: isToday
-                      ? Border.all(color: AppTheme.accent, width: 1)
-                      : null,
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: Semantics(
+                button: has,
+                selected: isSelected,
+                label: tx(
+                  '$d${isToday ? '，今天' : ''}${has ? '，有训练记录' : ''}',
+                  en: '$d${isToday ? ', today' : ''}${has ? ', workout logged' : ''}',
                 ),
-                child: Center(
-                  child: Text(
-                    '$cell',
-                    style: TextStyle(
-                      color: has
-                          ? AppTheme.primary
-                          : (isToday ? AppTheme.accent : AppTheme.textDim),
-                      fontWeight: has || isToday ? FontWeight.w700 : null,
+                child: Material(
+                  color: fillColor ?? Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: has ? () => _selectDate(d) : null,
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: border,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '$cell',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: numColor,
+                              fontWeight: isSelected || isToday
+                                  ? FontWeight.w800
+                                  : (has ? FontWeight.w700 : FontWeight.w400),
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          if (dotColor != null)
+                            Container(
+                              width: 4,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: dotColor,
+                              ),
+                            )
+                          else
+                            const SizedBox(height: 4),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -209,13 +339,43 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   void _selectDate(String d) {
-    setState(() => _selected = d);
+    setState(() => _selected = _selected == d ? null : d);
   }
 
   List<Widget> _dayDetailSections() {
     final dates = (_selected != null) ? [_selected!] : _byDate.keys.toList()
       ..sort((a, b) => b.compareTo(a));
     final out = <Widget>[];
+    if (_selected != null) {
+      out.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 12, 2),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tx('已选 $_selected', en: 'Selected $_selected'),
+                  style: const TextStyle(
+                    color: AppTheme.textDim,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => setState(() => _selected = null),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                child: Text(tx('查看本月全部', en: 'Show all month')),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final visibleDates = _selected != null
         ? dates.take(1)
         : (_showAllDates ? dates : dates.take(10));
@@ -229,7 +389,7 @@ class _HistoryPageState extends State<HistoryPage> {
     if (_selected == null && !_showAllDates && dates.length > 10) {
       out.add(
         Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 12),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           child: SizedBox(
             width: double.infinity,
             child: OutlinedButton(
@@ -245,11 +405,42 @@ class _HistoryPageState extends State<HistoryPage> {
     }
     if (out.isEmpty) {
       out.add(
-        Padding(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: Text(tx('本月还没有训练记录', en: 'No workouts logged this month yet'),
-                style: const TextStyle(color: AppTheme.textDim)),
+        SectionCard(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 26,
+                  color: AppTheme.textDim,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  tx('本月还没有训练记录', en: 'No workouts logged this month yet'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppTheme.text,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  tx(
+                    '在「今日」完成一次训练后，记录会自动出现在这里；也可以点上方箭头翻看前几个月。',
+                    en: 'Completed workouts from Today appear here automatically, or use the arrows above to browse earlier months.',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppTheme.textDim,
+                    fontSize: 13,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -793,7 +984,10 @@ List<Widget> buildSessionDetailRows(
                             child: Text(
                               cell,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 13),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                             ),
                           )
                         else
@@ -801,11 +995,14 @@ List<Widget> buildSessionDetailRows(
                             behavior: HitTestBehavior.opaque,
                             onTap: () => onTapSet(se, sets[i]),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.symmetric(vertical: 7),
                               child: Text(
                                 cell,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 13),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
                               ),
                             ),
                           ),

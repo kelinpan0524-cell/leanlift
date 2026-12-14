@@ -238,11 +238,14 @@ void main() {
   });
 
   test('S7：AI 分析包带休息数据（训练/休息分桶 + 计划休 vs 实际均休）', () async {
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day - 1, 10);
+    final base = day.millisecondsSinceEpoch;
     final s = await db.insertSession(Session(
-        date: '2026-09-20',
+        date: fmtDate(day),
         planDayTitle: '推日',
-        startedAt: 1,
-        endedAt: 2,
+        startedAt: base,
+        endedAt: base + 2400000,
         status: 'done',
         restMs: 900000,
         activeMs: 1500000));
@@ -253,7 +256,6 @@ void main() {
         kind: 'compound',
         restSec: 120,
         rule: const ProgressionRule(repsMin: 5, repsMax: 8, workingSets: 3)));
-    final base = DateTime(2026, 9, 20, 10).millisecondsSinceEpoch;
     await db.insertSet(SetEntry(
         sessionExerciseId: se,
         weightKg: 60,
@@ -274,11 +276,14 @@ void main() {
   });
 
   test('S8（评审拉齐口径）：AI 分析包传体重时自重动作按系数×体重计入容量', () async {
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day - 1, 10);
+    final base = day.millisecondsSinceEpoch;
     final s = await db.insertSession(Session(
-        date: '2026-09-20',
+        date: fmtDate(day),
         planDayTitle: '背日',
-        startedAt: 1,
-        endedAt: 2,
+        startedAt: base,
+        endedAt: base + 600000,
         status: 'done'));
     final se = await db.insertSessionExercise(SessionExercise(
         sessionId: s.id!,
@@ -292,7 +297,7 @@ void main() {
         weightKg: 0, // 自重：旧口径记 0
         reps: 10,
         kind: SetKind.working,
-        doneAt: DateTime(2026, 9, 20, 10).millisecondsSinceEpoch));
+        doneAt: base));
 
     // 传体重：0.70 × 70 × 10 = 490
     final withBw = await ExportService(db).buildAiPack(bodyWeightKg: 70);

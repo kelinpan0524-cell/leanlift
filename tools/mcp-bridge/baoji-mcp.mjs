@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 
-const API_VERSION = 1;
+export const API_VERSION = 1;
 const SERVER_NAME = 'baoji-timer-bridge';
 const SERVER_VERSION = '1.0.0';
 
@@ -259,19 +259,31 @@ function pretty(text) {
 // ---------------------------------------------------------------- MCP 服务
 
 /**
- * 单个 JSON-RPC 消息 → 响应（通知类返回 null，不响应）。
- * 与传输层解耦，selftest 可直接喂消息进来断言。
+ * 通用 MCP JSON-RPC 2.0 消息处理器（供 baoji-mcp.mjs 与 home.mjs 复用，避免重复协议实现）。
+ * 通知类消息返回 null，不写响应。
  */
-export function createHandler({ backend, protocolVersion = '2024-11-05' } = {}) {
+export function createMcpHandler({
+  serverInfo,
+  tools,
+  callTool: invokeTool,
+  protocolVersion = '2024-11-05',
+  errorPrefix = '读取失败：',
+} = {}) {
   return async function handle(msg) {
-    const { id, method, params } = msg || {};
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
+      return err(null, -32600, '无效请求：消息必须是 JSON 对象');
+    }
+    const { id, method, params } = msg;
     const isNotification = id === undefined || id === null;
+    if (typeof method !== 'string' || !method) {
+      return isNotification ? null : err(id, -32600, '无效请求：缺少 method');
+    }
     switch (method) {
       case 'initialize':
         return ok(id, {
           protocolVersion: params?.protocolVersion || protocolVersion,
           capabilities: { tools: {} },
-          serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
+          serverInfo,
         });
       case 'notifications/initialized':
       case 'notifications/cancelled':
@@ -279,19 +291,22 @@ export function createHandler({ backend, protocolVersion = '2024-11-05' } = {}) 
       case 'ping':
         return isNotification ? null : ok(id, {});
       case 'tools/list':
-        return ok(id, { tools: TOOLS });
+        return ok(id, { tools });
       case 'tools/call': {
         // MCP 要求工具名在 params.name；参数在 params.arguments
         const toolName = params?.name;
-        if (!TOOLS.some((t) => t.name === toolName)) {
+        if (!tools.some((t) => t.name === toolName)) {
           return ok(id, toolResult(`未知工具：${toolName}`, true));
         }
         try {
-          const text = await callTool(toolName, params?.arguments, backend);
-          return ok(id, toolResult(text, false));
+          const out = await invokeTool(toolName, params?.arguments);
+          if (out && typeof out === 'object' && 'text' in out && 'isError' in out) {
+            return ok(id, toolResult(String(out.text), Boolean(out.isError)));
+          }
+          return ok(id, toolResult(String(out), false));
         } catch (e) {
-          // 返回 isError 而不是 JSON-RPC error：模型能看到具体原因（未配对/手机没开）
-          return ok(id, toolResult(`读取失败：${e.message}`, true));
+          // 返回 isError 而不是 JSON-RPC error：模型能看到具体原因（未配对/手机没开/未同步）
+          return ok(id, toolResult(`${errorPrefix}${e.message}`, true));
         }
       }
       default:
@@ -301,6 +316,19 @@ export function createHandler({ backend, protocolVersion = '2024-11-05' } = {}) 
   };
 }
 
+/**
+ * 单个 JSON-RPC 消息 → 响应（通知类返回 null，不响应）。
+ * 与传输层解耦，selftest 可直接喂消息进来断言。
+ */
+export function createHandler({ backend, protocolVersion = '2024-11-05' } = {}) {
+  return createMcpHandler({
+    serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
+    tools: TOOLS,
+    protocolVersion,
+    callTool: (toolName, args) => callTool(toolName, args, backend),
+  });
+}
+
 const ok = (id, result) => ({ jsonrpc: '2.0', id, result });
 const err = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 const toolResult = (text, isError) => ({
@@ -308,10 +336,17 @@ const toolResult = (text, isError) => ({
   isError,
 });
 
-/** stdio 传输：逐行 JSON-RPC（MCP 标准 stdio 传输格式）。 */
-export async function serveStdio(backend) {
-  const handle = createHandler({ backend });
-  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+/** 通用 MCP stdio 传输：逐行 JSON-RPC 2.0（标准 MCP stdio 传输格式）。 */
+export async function serveMcpStdio(
+  handle,
+  {
+    input = process.stdin,
+    output = process.stdout,
+    stderr = process.stderr,
+    logPrefix = '[baoji]',
+  } = {},
+) {
+  const rl = createInterface({ input, crlfDelay: Infinity });
   for await (const line of rl) {
     const raw = line.trim();
     if (!raw) continue;
@@ -319,15 +354,15 @@ export async function serveStdio(backend) {
     try {
       msg = JSON.parse(raw);
     } catch {
-      process.stderr.write(`[baoji] 忽略无法解析的消息：${raw.slice(0, 200)}\n`);
+      stderr.write(`${logPrefix} 忽略无法解析的消息：${raw.slice(0, 200)}\n`);
       continue;
     }
     try {
       const res = await handle(msg);
-      if (res) process.stdout.write(JSON.stringify(res) + '\n');
+      if (res) output.write(JSON.stringify(res) + '\n');
     } catch (e) {
       if (msg && msg.id != null) {
-        process.stdout.write(
+        output.write(
           JSON.stringify(err(msg.id, -32603, String(e && e.message))) + '\n',
         );
       }
@@ -335,16 +370,26 @@ export async function serveStdio(backend) {
   }
 }
 
+/** stdio 传输：逐行 JSON-RPC（MCP 标准 stdio 传输格式）。 */
+export async function serveStdio(backend) {
+  return serveMcpStdio(createHandler({ backend }), { logPrefix: '[baoji]' });
+}
+
 // ---------------------------------------------------------------- CLI
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const out = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) {
-      const key = a.slice(2);
-      const val = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : 'true';
-      out[key] = val;
+      const eq = a.indexOf('=');
+      if (eq > 2) {
+        out[a.slice(2, eq)] = a.slice(eq + 1);
+      } else {
+        const key = a.slice(2);
+        const val = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : 'true';
+        out[key] = val;
+      }
     } else {
       out._.push(a);
     }
