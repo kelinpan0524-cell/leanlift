@@ -672,7 +672,8 @@ class SessionController extends ChangeNotifier {
   // ---------- 启动 / 恢复 ----------
 
   /// App 启动时调用：还原进行中的会话（含休息中状态）。
-  /// 任何异常（脏数据/半写会话）都不允许锁死启动：回退到空闲态并吞掉。
+  /// 读取/恢复失败时只清理半成品内存态（绝不删改库内或偏好里的活跃会话），
+  /// 并向上抛出异常交由启动门禁提供安全重试，避免静默落回空闲态掩盖训练中数据。
   Future<void> restore() async {
     try {
       final active = await _db.activeSession();
@@ -754,14 +755,52 @@ class SessionController extends ChangeNotifier {
         _setPhase(WorkoutPhase.lifting);
       }
     } catch (_) {
-      session = null;
-      exercises = [];
-      _blockWeek = null;
-      _blockWeeks = 0;
-      _deloadWeek = false;
-      _layoffActive = false;
-      _layoffDays = 0;
-      phase = WorkoutPhase.idle;
+      _resetInMemoryStateOnRestoreFailure();
+      rethrow;
+    }
+  }
+
+  /// 恢复失败时只清空内存半成品与可能已起的定时器，不动 SQLite 与 prefs。
+  void _resetInMemoryStateOnRestoreFailure() {
+    final hadActivePhase = phase != WorkoutPhase.idle;
+    _tick?.cancel();
+    _tick = null;
+    _hbTimer?.cancel();
+    _hbTimer = null;
+    session = null;
+    exercises = [];
+    setsByEx = {};
+    lastWorkout = {};
+    _progressionLastWorkout.clear();
+    _lastTargetSets.clear();
+    _lastModes.clear();
+    historyBefore = {};
+    setupNotes.clear();
+    _sessionTargetWeight.clear();
+    _blockWeek = null;
+    _blockWeeks = 0;
+    _deloadWeek = false;
+    _layoffActive = false;
+    _layoffDays = 0;
+    curExIdx = 0;
+    curSetIdx = 0;
+    workingSetsDone = 0;
+    weightDraft = 0;
+    restMs = 0;
+    activeMs = 0;
+    restEndAt = 0;
+    restTotalMs = 0;
+    _restPaused = false;
+    _restRemainingWhenPaused = 0;
+    _phaseSince = null;
+    _cappedIdleResumeAtMs = null;
+    if (!_disposed) {
+      restRemainingMs.value = 0;
+    }
+    phase = WorkoutPhase.idle;
+    if (hadActivePhase && !_disposed) {
+      _applyWakelock();
+      notifyCard();
     }
   }
 

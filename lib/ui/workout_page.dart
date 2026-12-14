@@ -1168,140 +1168,164 @@ class _StartPage extends StatelessWidget {
             loadType: s.exercises.first.loadType,
             logging: s.exercises.first.logging,
           );
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            s.session == null
-                ? tx('今日训练', en: 'Today\'s Workout')
-                : dname(s.session!.planDayTitle),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            tx('共 ${s.exercises.length} 个动作 · ${flow.totalPlannedSets} 个正式组',
-                en: '${s.exercises.length} exercises · ${flow.totalPlannedSets} working sets'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppTheme.textDim, fontSize: 15),
-          ),
-          const SizedBox(height: 12),
-          // 停练回归说明（P1-D）：开练前先知道今天为什么轻、组数少。
-          const _LayoffBanner(),
-          // 减载周说明（P1-C）：开练前先知道这周为什么轻、组数少。
-          const _DeloadBanner(),
-          const SizedBox(height: 8),
-          for (var i = 0; i < s.exercises.length; i++)
-            GestureDetector(
-              // 开练前先过一眼图文解析（2026-09-27）：点动作行打开
-              onTap: () => showExerciseDetailSheet(
-                context,
-                name: s.exercises[i].name,
-                exerciseKey: s.exercises[i].exerciseKey,
-              ),
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.card,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                children: [
-                  Text(
-                    '${i + 1}.',
-                    style: const TextStyle(
-                      color: AppTheme.textDim,
-                      fontSize: 16,
-                    ),
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              compactHeight ? 12 : 20,
+              20,
+              compactHeight ? 12 : 16,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  s.session == null
+                      ? tx('今日训练', en: 'Today\'s Workout')
+                      : dname(s.session!.planDayTitle),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: compactHeight ? 24 : 28,
+                    fontWeight: FontWeight.w800,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          exname(s.exercises[i].name),
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tx('共 ${s.exercises.length} 个动作 · ${flow.totalPlannedSets} 个正式组',
+                      en: '${s.exercises.length} exercises · ${flow.totalPlannedSets} working sets'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppTheme.textDim, fontSize: 14),
+                ),
+                const SizedBox(height: 10),
+                // 停练回归说明（P1-D）：开练前先知道今天为什么轻、组数少。
+                const _LayoffBanner(),
+                // 减载周说明（P1-C）：开练前先知道这周为什么轻、组数少。
+                const _DeloadBanner(),
+                const SizedBox(height: 6),
+                for (var i = 0; i < s.exercises.length; i++)
+                  GestureDetector(
+                    // 开练前先过一眼图文解析（2026-09-27）：点动作行打开
+                    onTap: () => showExerciseDetailSheet(
+                      context,
+                      name: s.exercises[i].name,
+                      exerciseKey: s.exercises[i].exerciseKey,
+                    ),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.card,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0x0FFFFFFF)),
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            '${i + 1}.',
+                            style: const TextStyle(
+                              color: AppTheme.textDim,
+                              fontSize: 15,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        // 目标口径随记录形态（v14）：计时→秒、单侧→每边
-                        Text(
-                          startCardSub(s.exercises[i]),
-                          style: const TextStyle(
-                            color: AppTheme.textDim,
-                            fontSize: 13,
-                          ),
-                        ),
-                        // 器械设置（P2-C）：开练前先看到该动作的固定设置；
-                        // 空备注零尺寸，不额外占行。
-                        SetupNoteView(
-                          note: s.setupNoteOf(s.exercises[i]),
-                          compact: true,
-                        ),
-                        // 首个动作的热身建议（P2-A）：只展示，不自动落库。
-                        if (i == 0 && warmupHint.isNotEmpty) ...[
-                          const SizedBox(height: 5),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Padding(
-                                padding: EdgeInsets.only(top: 1),
-                                child: Icon(
-                                  Icons.local_fire_department,
-                                  size: 14,
-                                  color: AppTheme.accent,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Expanded(
-                                child: Text(
-                                  warmupHint,
-                                  key: const Key('startWarmupHint'),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  exname(s.exercises[i].name),
                                   style: const TextStyle(
-                                    color: AppTheme.accent,
-                                    fontSize: 12.5,
-                                    height: 1.35,
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 2),
+                                // 目标口径随记录形态（v14）：计时→秒、单侧→每边
+                                Text(
+                                  startCardSub(s.exercises[i]),
+                                  style: const TextStyle(
+                                    color: AppTheme.textDim,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                // 器械设置（P2-C）：开练前先看到该动作的固定设置；
+                                // 空备注零尺寸，不额外占行。
+                                SetupNoteView(
+                                  note: s.setupNoteOf(s.exercises[i]),
+                                  compact: true,
+                                ),
+                                // 首个动作的热身建议（P2-A）：只展示，不自动落库。
+                                if (i == 0 && warmupHint.isNotEmpty) ...[
+                                  const SizedBox(height: 5),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Padding(
+                                        padding: EdgeInsets.only(top: 1),
+                                        child: Icon(
+                                          Icons.local_fire_department,
+                                          size: 14,
+                                          color: AppTheme.accent,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Expanded(
+                                        child: Text(
+                                          warmupHint,
+                                          key: const Key('startWarmupHint'),
+                                          style: const TextStyle(
+                                            color: AppTheme.accent,
+                                            fontSize: 12.5,
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         ],
-                        // 「为什么是这个数字」主口在记录页目标行下（小屏/横屏
-                        // 起始页不加行——800×360 下会把开始按钮挤出视口）。
-                      ],
+                      ),
                     ),
                   ),
+                if (!compactHeight) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    tx('点动作可先看图文解析',
+                        en: 'Tap an exercise for the illustrated guide'),
+                    textAlign: TextAlign.center,
+                    style:
+                        const TextStyle(color: AppTheme.textDim, fontSize: 12),
+                  ),
                 ],
-              ),
-              ),
+              ],
             ),
-          if (!compactHeight) ...[
-            const SizedBox(height: 8),
-            Text(
-              tx('点动作可先看图文解析',
-                  en: 'Tap an exercise for the illustrated guide'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textDim, fontSize: 12),
-            ),
-          ],
-          const SizedBox(height: 8),
-          // 冻结基线：主操作按钮高度 ≥88dp，拇指可达区
-          BigButton(
-              label: tx('开始训练', en: 'Start Workout'),
-              height: 88,
-              onPressed: onStart),
-        ],
-      ),
+          ),
+        ),
+        // 冻结基线：开始按钮高度 ≥88dp，钉在滚动区外、拇指可达区
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            compactHeight ? 6 : 8,
+            16,
+            compactHeight ? 8 : 12,
+          ),
+          child: BigButton(
+            label: tx('开始训练', en: 'Start Workout'),
+            height: 88,
+            onPressed: onStart,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1341,19 +1365,21 @@ class _LiftView extends StatelessWidget {
       builder: (context, cons) {
         final wide = cons.maxWidth >= 840;
         if (wide) {
-            return Column(
-              children: [
-                _TopBar(s: s, onFinish: onSessionEnded),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
+          return Column(
+            children: [
+              _TopBar(s: s, onFinish: onSessionEnded),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
-                        child: _ExerciseInfo(s: s, ex: ex),
+                        child: SingleChildScrollView(
+                          child: _ExerciseInfo(s: s, ex: ex, wide: true),
+                        ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 16),
                       Expanded(
                         child: SingleChildScrollView(
                           child: _ActionPanel(
@@ -1373,42 +1399,31 @@ class _LiftView extends StatelessWidget {
             ],
           );
         }
-        // 单栏：信息区 + 操作面板装进同一滚动区。内容装得下时用 min-height
-        // 撑满视口（信息居中、面板贴底，与原布局一致）；装不下（横屏 ~360dp
-        // 可用高、系统大字号）时整体可滚动，「完成本组」不再被挤出屏幕。
+        // 单栏（含 320×600/680 大字号、390×844、折叠近屏与 800×360 横屏）：
+        // 仅可变信息与参数区滚动；88dp 主完成按钮钉在 SafeArea 底部滚动区外，
+        // 始终位于单手拇指可达区且不需滚动即可看到并点按。
         return Column(
           children: [
             _TopBar(s: s, onFinish: onSessionEnded),
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, viewport) => SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: viewport.maxHeight),
-                    child: IntrinsicHeight(
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                              ),
-                              child: _ExerciseInfo(s: s, ex: ex),
-                            ),
-                          ),
-                          _ActionPanel(
-                            s: s,
-                            ex: ex,
-                            holdMark: holdMark,
-                            key: ValueKey(ex.id),
-                            compact: compact,
-                            onRecorded: onRecorded,
-                            onSessionEnded: onSessionEnded,
-                          ),
-                        ],
-                      ),
-                    ),
+              child: _ActionPanel(
+                s: s,
+                ex: ex,
+                holdMark: holdMark,
+                key: ValueKey(ex.id),
+                compact: compact,
+                pinPrimaryAction: true,
+                header: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    compact ? 2 : 6,
+                    16,
+                    compact ? 6 : 10,
                   ),
+                  child: _ExerciseInfo(s: s, ex: ex, compact: compact),
                 ),
+                onRecorded: onRecorded,
+                onSessionEnded: onSessionEnded,
               ),
             ),
           ],
@@ -1504,8 +1519,13 @@ class _TopBarState extends State<_TopBar> {
   @override
   Widget build(BuildContext context) {
     final isLastEx = widget.s.curExIdx >= widget.s.exercises.length - 1;
+    final topActionStyle = TextButton.styleFrom(
+      minimumSize: const Size(0, 40),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+      padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1514,37 +1534,45 @@ class _TopBarState extends State<_TopBar> {
               // 计划文案与『第 N/M 组』由宿主顶栏条统一显示，这里只放操作；
               // 两个入口用 Expanded+ellipsis：系统大字号下不挤出 HoldToEndButton
               Expanded(
-                child: TextButton(
-                  onPressed: () => _showExerciseAdjustSheet(context),
-                  child: Text(
-                    tx('换/加动作', en: 'Swap / Add Exercise'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppTheme.textDim,
-                      fontSize: 14,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    style: topActionStyle,
+                    onPressed: () => _showExerciseAdjustSheet(context),
+                    child: Text(
+                      tx('换/加动作', en: 'Swap / Add Exercise'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.textDim,
+                        fontSize: 13.5,
+                      ),
                     ),
                   ),
                 ),
               ),
               Expanded(
-                child: TextButton(
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    widget.s.skipExercise();
-                  },
-                  child: Text(
-                    isLastEx
-                        ? tx('已是最后一个', en: 'Last exercise')
-                        : tx('跳过动作', en: 'Skip Exercise'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      color: isLastEx
-                          ? AppTheme.textDim.withValues(alpha: 0.4)
-                          : AppTheme.textDim,
-                      fontSize: 14,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    style: topActionStyle,
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      widget.s.skipExercise();
+                    },
+                    child: Text(
+                      isLastEx
+                          ? tx('已是最后一个', en: 'Last exercise')
+                          : tx('跳过动作', en: 'Skip Exercise'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        color: isLastEx
+                            ? AppTheme.textDim.withValues(alpha: 0.4)
+                            : AppTheme.textDim,
+                        fontSize: 13.5,
+                      ),
                     ),
                   ),
                 ),
@@ -1801,10 +1829,17 @@ class _HoldToEndButtonState extends State<HoldToEndButton> {
 }
 
 class _ExerciseInfo extends StatelessWidget {
-  const _ExerciseInfo({required this.s, required this.ex});
+  const _ExerciseInfo({
+    required this.s,
+    required this.ex,
+    this.compact = false,
+    this.wide = false,
+  });
 
   final SessionController s;
   final SessionExercise ex;
+  final bool compact;
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -1832,76 +1867,159 @@ class _ExerciseInfo extends StatelessWidget {
         : tx(
             '上次：${last.map((e) => lastCell(e, false)).join('  ')}',
             en: 'Last time: ${last.map((e) => lastCell(e, true)).join('  ')}');
-    // 组数/目标行已升格为动作面板第一行的大字号条（2026-09-26 Arono），
-    // 这里不再重复显示，避免同屏两处组号且挤占小屏纵向空间。
-    final info = Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+
+    final formGuideBtn = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => showExerciseDetailSheet(
+        context,
+        name: ex.name,
+        exerciseKey: ex.exerciseKey,
+      ),
+      child: Semantics(
+        button: true,
+        label: tx('查看 ${exname(ex.name)} 的动作解析',
+            en: 'View form guide for ${exname(ex.name)}'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Text(
+            tx('📖 动作解析', en: '📖 Form Guide'),
+            style: TextStyle(
+              color: AppTheme.textDim.withValues(alpha: 0.9),
+              fontSize: 12.5,
+            ),
+          ),
+        ),
+      ),
+    );
+    final undoBtn = s.currentSets.isNotEmpty
+        ? GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => s.undoLastSet(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text(
+                tx('↩ 撤销上一组', en: '↩ Undo last set'),
+                style: TextStyle(
+                  color: AppTheme.textDim.withValues(alpha: 0.9),
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
+          )
+        : null;
+
+    if (wide) {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${s.curExIdx + 1} / ${s.exercises.length}',
+            style: const TextStyle(
+              color: AppTheme.textDim,
+              fontSize: 14,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            exname(ex.name),
+            style: const TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              height: 1.15,
+            ),
+          ),
+          if (ex.trace.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                ex.trace,
+                style: const TextStyle(color: AppTheme.textDim, fontSize: 13),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Text(
+            lastText,
+            style: const TextStyle(color: AppTheme.textDim, fontSize: 14.5),
+          ),
+          if (s.currentSets.isEmpty)
+            SetupNoteView(note: s.setupNoteOf(ex), compact: true),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 14,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              formGuideBtn,
+              ?undoBtn,
+            ],
+          ),
+        ],
+      );
+    }
+
+    // 单栏紧凑抬头：动作名突出，序数与次级入口同排收纳，不挤占下方控制与主按钮空间。
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '${s.curExIdx + 1} / ${s.exercises.length}',
-          style: const TextStyle(color: AppTheme.textDim, fontSize: 15),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(
+              child: Text(
+                exname(ex.name),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: compact ? 23 : 28,
+                  fontWeight: FontWeight.w800,
+                  height: 1.15,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${s.curExIdx + 1} / ${s.exercises.length}',
+              style: const TextStyle(
+                color: AppTheme.textDim,
+                fontSize: 12.5,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 4),
-        Text(
-          exname(ex.name),
-          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
-        ),
-        // 临时调整痕迹（点名条目三）：替换/追加过的动作显示来源，可追溯
         if (ex.trace.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               ex.trace,
-              style: const TextStyle(color: AppTheme.textDim, fontSize: 13),
+              style: const TextStyle(color: AppTheme.textDim, fontSize: 12),
             ),
           ),
-        const SizedBox(height: 8),
-        Text(
-          lastText,
-          style: const TextStyle(color: AppTheme.textDim, fontSize: 15),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 12,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              lastText,
+              style: TextStyle(
+                color: AppTheme.textDim,
+                fontSize: compact ? 13 : 14,
+              ),
+            ),
+            formGuideBtn,
+            ?undoBtn,
+          ],
         ),
-        // 器械设置（P2-C）：只在该动作第一组前显示（空备注不占空间）；
-        // 开始记录后收起，不挤占后续组的动作区。
         if (s.currentSets.isEmpty)
           SetupNoteView(note: s.setupNoteOf(ex), compact: true),
-        // 动作解析入口（2026-09-27）：图文解析收在这个主动点按的入口后，
-        // 不占三要素空间；弹层随时划掉，计时不受影响。
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => showExerciseDetailSheet(
-              context,
-              name: ex.name,
-              exerciseKey: ex.exerciseKey,
-            ),
-            child: Semantics(
-              button: true,
-              label: tx('查看 ${exname(ex.name)} 的动作解析',
-                  en: 'View form guide for ${exname(ex.name)}'),
-              child: Text(
-                tx('📖 动作解析', en: '📖 Form Guide'),
-                style:
-                    const TextStyle(color: AppTheme.textDim, fontSize: 13),
-              ),
-            ),
-          ),
-        ),
-        if (s.currentSets.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: GestureDetector(
-              onTap: () => s.undoLastSet(),
-              child: Text(
-                tx('↩ 撤销上一组', en: '↩ Undo last set'),
-                style: const TextStyle(color: AppTheme.textDim, fontSize: 13),
-              ),
-            ),
-          ),
       ],
     );
-    return info;
   }
 }
 
@@ -2130,6 +2248,8 @@ class _ActionPanel extends StatefulWidget {
     required this.ex,
     this.compact = false,
     this.holdMark = false,
+    this.header,
+    this.pinPrimaryAction = false,
     this.onRecorded,
     this.onSessionEnded,
   });
@@ -2137,12 +2257,18 @@ class _ActionPanel extends StatefulWidget {
   final SessionController s;
   final SessionExercise ex;
 
-  /// <600dp 窄屏压缩：重量大数字 84→56、收起备注行；
+  /// <600dp 窄屏压缩：重量大数字降档、备注并入紧凑 chip 行；
   /// 步进按钮与「完成本组」高度不动（冻结基线）。
   final bool compact;
 
   /// 「已记录」划线窗口进行中：忽略记录回调（宿主另有遮罩吃掉手势）。
   final bool holdMark;
+
+  /// 单栏模式下随参数区一起滚动的动作抬头（动作名 / 上次成绩 / 动作解析）。
+  final Widget? header;
+
+  /// 单栏模式：将 ≥88dp 主完成按钮钉在底部滚动区外（SafeArea 拇指区）。
+  final bool pinPrimaryAction;
 
   /// 保存一组成功（会话未结束）：宿主盖「已记录」章并自动翻到下一页。
   final void Function(String mark)? onRecorded;
@@ -2159,6 +2285,7 @@ class _ActionPanelState extends State<_ActionPanel> {
   int? _reps;
   int? _rir;
   bool _rirPrompt = false; // 余力没填写提醒：第一按只提示不落库
+  final GlobalKey _rirKey = GlobalKey();
   // 余力真实性（P0-C 复核，2026-10-18）：[rirRecorded] 的判据不是「_rir 有值」
   // 而是「用户亲手点过余力行」。「带入上次成绩」只预填数值（重量/次数/余力
   // 展示值），不置此标记——预填的 R2 不是本场观测，落库 rir_recorded=0，
@@ -2180,6 +2307,17 @@ class _ActionPanelState extends State<_ActionPanel> {
   void _toggleUnit(SessionController s) {
     toggleWeightUnit(context, s);
     setState(() {});
+  }
+
+  /// 触发余力提醒后立即把余力行贴到固定完成按钮正上方（零动画定时，不留测试悬挂）。
+  void _scrollRirIntoView() {
+    final ctx = _rirKey.currentContext;
+    if (!mounted || ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      alignment: 1.0,
+      duration: Duration.zero,
+    );
   }
 
   // 工作计时（v14 计时动作）：墙钟起表 + 每秒刷新显示。
@@ -2407,24 +2545,76 @@ class _ActionPanelState extends State<_ActionPanel> {
     }
     final doneAll = s.workingSetsDone >= plannedSetsOf(ex);
 
-    return Container(
+    // key 仅供 widget 测试定位（test/widget_layout_test.dart），无行为含义。
+    // 计划组练满后按钮变成"加练一组"（加练组按正式组记录），不再是死灰按钮。
+    // 计时动作（v14）：「完成」记录实际用时；旁边「跳过」放弃本次计时。
+    final Widget primaryAction = timed
+        ? Row(
+            children: [
+              Expanded(
+                child: BigButton(
+                  key: const Key('workoutCompleteSet'),
+                  label: doneAll
+                      ? tx('加练一组（正式组）', en: 'Extra Set (Working)')
+                      : tx('完成', en: 'Done'),
+                  color: _kind == SetKind.failure
+                      ? AppTheme.warn
+                      : AppTheme.primary,
+                  onPressed: (_saving || widget.holdMark)
+                      ? null
+                      : () => _saveCurrentSet(context),
+                ),
+              ),
+              const SizedBox(width: 12),
+              TextButton(
+                onPressed: (_saving || widget.holdMark)
+                    ? null
+                    : () {
+                        HapticFeedback.selectionClick();
+                        // 跳过 = 重起工作计时、不落库（与"切走放弃"同语义）
+                        setState(_armWorkTimer);
+                      },
+                child: Text(
+                  tx('跳过', en: 'Skip'),
+                  style: const TextStyle(
+                      color: AppTheme.textDim, fontSize: 15),
+                ),
+              ),
+            ],
+          )
+        : BigButton(
+            key: const Key('workoutCompleteSet'),
+            label: doneAll
+                ? tx('加练一组（正式组）', en: 'Extra Set (Working)')
+                : tx('完成本组', en: 'Done'),
+            color:
+                _kind == SetKind.failure ? AppTheme.warn : AppTheme.primary,
+            onPressed: (_saving || widget.holdMark)
+                ? null
+                : () => _saveCurrentSet(context),
+          );
+
+    final Widget panelBodyCard = Container(
       padding: EdgeInsets.fromLTRB(
         16,
-        compact ? 8 : 12,
+        compact ? 10 : 12,
         16,
-        compact ? 10 : 16,
+        widget.pinPrimaryAction ? (compact ? 10 : 12) : (compact ? 10 : 16),
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.card,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: widget.pinPrimaryAction
+            ? const BorderRadius.vertical(top: Radius.circular(24))
+            : BorderRadius.circular(24),
+        border: widget.pinPrimaryAction
+            ? const Border(top: BorderSide(color: Color(0x14FFFFFF)))
+            : Border.all(color: const Color(0x0FFFFFFF)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // 组数 + 目标常显（2026-09-26 Arono：帮人数组、防忘目标）：
-          // 放在动作面板视线主区第一行；加练态显示绝对组号
-          // 「第 N 组（加练）」（2026-10-08 口径统一），组号继续涨，
-          // 不再被夹回计划数。
+          // 放在动作面板视线主区第一行；加练态显示绝对组号「第 N 组（加练）」。
           Builder(
             builder: (context) {
               final planned = plannedSetsOf(ex);
@@ -2436,14 +2626,14 @@ class _ActionPanelState extends State<_ActionPanel> {
                   : tx('第 ${s.workingSetsDone + 1}/$planned 组',
                       en: 'Set ${s.workingSetsDone + 1}/$planned');
               return Padding(
-                padding: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.only(bottom: 3),
                 child: Text.rich(
                   TextSpan(
                     children: [
                       TextSpan(
                         text: setText,
                         style: TextStyle(
-                          fontSize: compact ? 20 : 24,
+                          fontSize: compact ? 19 : 23,
                           fontWeight: FontWeight.w800,
                           color: AppTheme.primary,
                         ),
@@ -2470,31 +2660,27 @@ class _ActionPanelState extends State<_ActionPanel> {
               );
             },
           ),
-          // 「目标为什么是这个数字」（v14 可解释化）：规则链推导一句话，
-          // 视觉从属的小字行——在目标下方、不抢三要素；空串（未预载的
-          // 临时动作）不占位直接收起。
+          // 「目标为什么是这个数字」（v14 可解释化）：视觉从属小字行。
           Builder(
             builder: (context) {
               final why = s.targetWhyOf(s.curExIdx);
               if (why.isEmpty) return const SizedBox.shrink();
               return Padding(
-                padding: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.only(bottom: 3),
                 child: Text(
                   why,
                   textAlign: TextAlign.center,
-                  style:
-                      const TextStyle(color: AppTheme.textDim, fontSize: 12),
+                  style: TextStyle(
+                    color: AppTheme.textDim.withValues(alpha: 0.85),
+                    fontSize: 11.5,
+                  ),
                 ),
               );
             },
           ),
-          // 中部主区按记录形态分块（v14）：
-          // 计时 → 大号工作计时（分:秒、墙钟累计，屏幕最大元素之一），
-          // 与休息计时完全独立，切走/跳过即放弃不落库；
-          // 自重 → 「自重」标识 + 上次对比（不再出现 0kg 假重量）；
-          // 常规负重 → 原重量大数字 + 杠铃片速配 + ± 步进（交互不动）。
+          // 中部主区按记录形态分块（v14）：计时 / 自重 / 常规负重。
           if (timed) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
@@ -2502,7 +2688,7 @@ class _ActionPanelState extends State<_ActionPanel> {
                 key: const Key('workTimerText'),
                 maxLines: 1,
                 softWrap: false,
-                style: AppTheme.bigNum(compact ? 56 : 84),
+                style: AppTheme.bigNum(compact ? 54 : 80),
               ),
             ),
             const SizedBox(height: 2),
@@ -2514,7 +2700,7 @@ class _ActionPanelState extends State<_ActionPanel> {
             ),
             ..._lastPerformanceRow(context, s),
           ] else if (bodyweight) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -2523,7 +2709,7 @@ class _ActionPanelState extends State<_ActionPanel> {
               children: [
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                   decoration: BoxDecoration(
                     color: AppTheme.accent,
                     borderRadius: BorderRadius.circular(10),
@@ -2531,7 +2717,7 @@ class _ActionPanelState extends State<_ActionPanel> {
                   child: Text(
                     tx('自重', en: 'Bodyweight'),
                     style: const TextStyle(
-                      fontSize: 20,
+                      fontSize: 19,
                       fontWeight: FontWeight.w800,
                       color: Color(0xFF06220F),
                     ),
@@ -2549,8 +2735,9 @@ class _ActionPanelState extends State<_ActionPanel> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: AppTheme.cardHi,
+                        color: AppTheme.bgDeep,
                         borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0x18FFFFFF)),
                       ),
                       child: Text(
                         tx('器械辅助', en: 'Assisted'),
@@ -2572,8 +2759,9 @@ class _ActionPanelState extends State<_ActionPanel> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: AppTheme.cardHi,
+                      color: AppTheme.bgDeep,
                       borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0x18FFFFFF)),
                     ),
                     child: Text(
                       tx('+负重', en: '+Weight'),
@@ -2589,92 +2777,107 @@ class _ActionPanelState extends State<_ActionPanel> {
             ),
             ..._lastPerformanceRow(context, s),
           ] else ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                // Flexible+FittedBox：键盘可输任意值（999.5 / 辅 300），
-                // 数字放不下时等比缩小而不是溢出裁切；放得下保持原字号
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: GestureDetector(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        showWeightInputSheet(context, s);
-                      },
-                      onLongPress: () => s.setWeightDraft(0),
-                      // 负值=辅助配重（辅30），0=自重，正值=常规负重（fmtLoad 统一口径）；
-                      // 点按弹数字键盘直输，长按清零（老入口保留）
-                      child: Text(
-                        fmtLoad(s.weightDraft),
-                        key: const ValueKey('weightDraftNum'),
-                        maxLines: 1,
-                        softWrap: false,
-                        style: AppTheme.bigNum(
-                          compact
-                              ? (s.weightDraft < 0 ? 44 : 56)
-                              : (s.weightDraft <= 0 ? 56 : 84),
+                // 负重主读数 + 单位开关：整体 FittedBox 兜底，大字号/窄屏下不挤爆，
+                // 也不被右侧自重/辅助标签压扁（超窄英文时次级标签自然换到下行）。
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          showWeightInputSheet(context, s);
+                        },
+                        onLongPress: () => s.setWeightDraft(0),
+                        // 负值=辅助配重（辅30），0=自重，正值=常规负重（fmtLoad 统一口径）；
+                        // 点按弹数字键盘直输，长按清零（老入口保留）
+                        child: Text(
+                          fmtLoad(s.weightDraft),
+                          key: const ValueKey('weightDraftNum'),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: AppTheme.bigNum(
+                            compact
+                                ? (s.weightDraft < 0 ? 42 : 52)
+                                : (s.weightDraft <= 0 ? 54 : 78),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-                // 单位标签即开关（2026-10-17）：点一下 kg↔lb 全局切换，
-                // 大数字/步长/输入/历史同步换算；不弹窗、不抢焦点。
-                Padding(
-                  padding: const EdgeInsets.only(left: 6, bottom: 10),
-                  child: Tooltip(
-                    message: tx('点按切换重量单位（kg/lb），历史数据同步换算显示',
-                        en: 'Tap to switch weight unit (kg/lb); history converts too'),
-                    child: GestureDetector(
-                      onTap: () => _toggleUnit(s),
-                      child: Text(
-                        unitLabel(),
-                        style: TextStyle(
-                          color: AppTheme.primary,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
+                      // 单位标签即开关（2026-10-17）：点一下 kg↔lb 全局切换
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6, bottom: 5),
+                        child: Tooltip(
+                          message: tx('点按切换重量单位（kg/lb），历史数据同步换算显示',
+                              en: 'Tap to switch weight unit (kg/lb); history converts too'),
+                          child: GestureDetector(
+                            onTap: () => _toggleUnit(s),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                unitLabel(),
+                                style: const TextStyle(
+                                  color: AppTheme.primary,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
                 // 自重/负重一键切换（长按清零的老入口保留，这里给可见入口）
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, bottom: 12),
-                  child: Tooltip(
-                    message: tx(
-                      '自重/辅助动作点这里：在自重和上次重量间切换；点大数字可直接键入重量（负值 = 辅助器械配重，如 -30）',
-                      en: 'For bodyweight/assisted moves: switch between bodyweight and last weight; tap the big number to type a weight (negative = machine assist, e.g. -30)',
-                    ),
-                    child: GestureDetector(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        s.toggleBodyweightDraft();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
+                Tooltip(
+                  message: tx(
+                    '自重/辅助动作点这里：在自重和上次重量间切换；点大数字可直接键入重量（负值 = 辅助器械配重，如 -30）',
+                    en: 'For bodyweight/assisted moves: switch between bodyweight and last weight; tap the big number to type a weight (negative = machine assist, e.g. -30)',
+                  ),
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      s.toggleBodyweightDraft();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: s.weightDraft == 0
+                            ? AppTheme.accent
+                            : AppTheme.bgDeep,
+                        borderRadius: BorderRadius.circular(8),
+                        border: s.weightDraft == 0
+                            ? null
+                            : Border.all(color: const Color(0x18FFFFFF)),
+                      ),
+                      child: Text(
+                        s.weightDraft == 0
+                            ? tx('自重', en: 'Bodyweight')
+                            : tx('自重?', en: 'Bodyweight?'),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
                           color: s.weightDraft == 0
-                              ? AppTheme.accent
-                              : AppTheme.cardHi,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          s.weightDraft == 0
-                              ? tx('自重', en: 'Bodyweight')
-                              : tx('自重?', en: 'Bodyweight?'),
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: s.weightDraft == 0
-                                ? const Color(0xFF06220F)
-                                : AppTheme.textDim,
-                          ),
+                              ? const Color(0xFF06220F)
+                              : AppTheme.textDim,
                         ),
                       ),
                     ),
@@ -2682,47 +2885,45 @@ class _ActionPanelState extends State<_ActionPanel> {
                 ),
                 if (supportsAssistMachine(ex.name,
                     exerciseKey: ex.exerciseKey))
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6, bottom: 12),
-                    child: Builder(builder: (context) {
-                      final toWeighted = s.weightDraft < 0 ||
-                          (s.weightDraft == 0 &&
-                              isExplicitAssistedVariantName(ex.name));
-                      return GestureDetector(
-                        key: Key(toWeighted
-                            ? 'workoutQuickWeighted'
-                            : 'workoutQuickAssist'),
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          if (toWeighted) {
-                            s.enterWeightedMode();
-                          } else {
-                            s.enterAssistedMode();
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.cardHi,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            toWeighted
-                                ? tx('+负重', en: '+Wt')
-                                : tx('切辅助', en: 'Assist'),
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.textDim,
-                            ),
+                  Builder(builder: (context) {
+                    final toWeighted = s.weightDraft < 0 ||
+                        (s.weightDraft == 0 &&
+                            isExplicitAssistedVariantName(ex.name));
+                    return GestureDetector(
+                      key: Key(toWeighted
+                          ? 'workoutQuickWeighted'
+                          : 'workoutQuickAssist'),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        if (toWeighted) {
+                          s.enterWeightedMode();
+                        } else {
+                          s.enterAssistedMode();
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.bgDeep,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0x18FFFFFF)),
+                        ),
+                        child: Text(
+                          toWeighted
+                              ? tx('+负重', en: '+Wt')
+                              : tx('切辅助', en: 'Assist'),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textDim,
                           ),
                         ),
-                      );
-                    }),
-                  ),
+                      ),
+                    );
+                  }),
               ],
             ),
             // 杠铃片速配（2026-09-26 Arono）：杠铃动作改重量时短暂显示
@@ -2750,15 +2951,9 @@ class _ActionPanelState extends State<_ActionPanel> {
                   ),
                 ),
               ),
-            // 上次成绩行（调研条目 7，wger/LibreFit 思路）：与渐进引擎建议值
-            // （大数字 = 本组推荐起点）并列的第二起点，点按整套带入重量/次数/
-            // RIR；不替换建议值、不弹窗，无需手动步进即可重现上次配置。
             ..._lastPerformanceRow(context, s),
-            // 渐进提醒行（2026-09-26 Arono：薄肌渐进超负荷主动提示）：
-            // 同一重量停留过久时一行小字提醒可加重——与上次成绩行同级克制，
-            // 不弹窗不打断（红线：训练中禁止弹窗）。
             ..._plateauRow(context, s),
-            SizedBox(height: compact && s.weightDraft < 0 ? 4 : 8),
+            SizedBox(height: compact && s.weightDraft < 0 ? 4 : 6),
             Row(
               children: [
                 for (final step in _steps)
@@ -2769,7 +2964,7 @@ class _ActionPanelState extends State<_ActionPanel> {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Row(
               children: [
                 for (final step in _steps)
@@ -2781,9 +2976,9 @@ class _ActionPanelState extends State<_ActionPanel> {
               ],
             ),
           ],
-          const SizedBox(height: 12),
-          // 组类型三选：Wrap 而非 Row——系统大字号（1.6x）下三枚 chip
-          // 挤不进一行的窄屏时自动换行，不再 RenderFlex 溢出
+          SizedBox(height: compact ? 8 : 10),
+          // 组类型与次级标记（热身/正式/力竭/疼痛/紧凑备注）：
+          // Wrap 自动换行，次级视觉收暗，不与重量/次数/完成主键争视线。
           Wrap(
             alignment: WrapAlignment.center,
             spacing: compact ? 6 : 8,
@@ -2795,9 +2990,6 @@ class _ActionPanelState extends State<_ActionPanel> {
                   compact: compact),
               _kindChip(tx('力竭', en: 'Failure'), SetKind.failure,
                   compact: compact),
-              // 疼痛小标记（P2-B）：与组类型同排的「＋疼痛」小 chip，
-              // 收起时只占一枚 chip 的横向位置（不占纵向空间），
-              // 点开才展开部位/程度。不弹窗、不拦「完成本组」。
               _painChip(compact: compact),
               if (compact) _noteChip(),
             ],
@@ -2858,8 +3050,7 @@ class _ActionPanelState extends State<_ActionPanel> {
                       _painLevelChip(0, tx('无痛', en: 'None')),
                     ],
                   ),
-                  // 等级 ≥2 的非弹窗建议（P2-B）：就地一行小字，不打断计时，
-                  // 也不改本组重量/次数——只提示减负荷或换变式。
+                  // 等级 ≥2 的非弹窗建议（P2-B）：就地一行小字，不打断计时。
                   if (_painLevel >= 2) ...[
                     const SizedBox(height: 6),
                     Row(
@@ -2885,16 +3076,92 @@ class _ActionPanelState extends State<_ActionPanel> {
               ),
             ),
           ],
+          // 次数点选（v14）：计时动作整块收起；先选次数再选余力，
+          // 让余力行及漏填警告紧挨底部固定完成按钮，触达路径最顺手。
+          if (!timed) ...[
+            SizedBox(height: compact ? 8 : 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final r in repsChoices)
+                  ChoiceChip(
+                    showCheckmark: false,
+                    label: Text('$r'),
+                    selected: _reps == r,
+                    labelStyle: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                      color:
+                          _reps == r ? const Color(0xFF06220F) : AppTheme.text,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                    selectedColor: AppTheme.primary,
+                    backgroundColor: AppTheme.cardHi,
+                    side: BorderSide.none,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 10 : 12,
+                      vertical: compact ? 8 : 10,
+                    ),
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _reps = r);
+                    },
+                  ),
+                // 自定义次数（2026-09-26 Arono）：超出计划 ±2 范围直接键入
+                Builder(
+                  builder: (context) {
+                    final custom =
+                        (_reps != null && !repsChoices.contains(_reps))
+                            ? _reps!
+                            : null;
+                    return ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(custom != null
+                          ? '$custom'
+                          : tx('自定义', en: 'Custom')),
+                      selected: custom != null,
+                      labelStyle: TextStyle(
+                        fontSize: custom != null ? 16.5 : 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: custom != null
+                            ? const Color(0xFF06220F)
+                            : AppTheme.textDim,
+                      ),
+                      selectedColor: AppTheme.primary,
+                      backgroundColor: AppTheme.cardHi,
+                      side: BorderSide.none,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 10 : 12,
+                        vertical: compact ? 8 : 10,
+                      ),
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        showRepsInputSheet(
+                          context,
+                          current: _reps ?? ex.rule.repsMin,
+                          onPicked: (v) => setState(
+                              () => _reps = normalizeTarget(v, ex.logging)),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ],
+            ),
+          ],
           SizedBox(height: compact ? 6 : 8),
-          // RIR（余力）：默认用计划目标值，可点选覆盖。
-          // Wrap 而非 Row：系统大字号（1.6x）下窄屏一行放不下时自动换行。
-          // _rirPrompt：忘了填余力时整行高亮 + 行下提示（第一按不落库）。
+          // RIR（余力）：紧邻底部完成按钮，忘了填余力时就近高亮提示（第一按不落库）。
           Container(
+            key: _rirKey,
+            width: _rirPrompt ? double.infinity : null,
             padding: _rirPrompt
-                ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4)
+                ? const EdgeInsets.symmetric(horizontal: 8, vertical: 6)
                 : null,
             decoration: _rirPrompt
                 ? BoxDecoration(
+                    color: AppTheme.warn.withValues(alpha: 0.08),
                     border: Border.all(color: AppTheme.warn, width: 1.5),
                     borderRadius: BorderRadius.circular(12),
                   )
@@ -2904,6 +3171,7 @@ class _ActionPanelState extends State<_ActionPanel> {
                 Wrap(
                   alignment: WrapAlignment.center,
                   crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: 4,
                   children: [
                     Tooltip(
                       message: tx(
@@ -2917,10 +3185,10 @@ class _ActionPanelState extends State<_ActionPanel> {
                           color: _rirPrompt
                               ? AppTheme.warn
                               : AppTheme.textDim,
-                          fontSize: 14,
+                          fontSize: 13.5,
                           fontWeight: _rirPrompt
                               ? FontWeight.w800
-                              : FontWeight.w400,
+                              : FontWeight.w500,
                         ),
                       ),
                     ),
@@ -2939,7 +3207,7 @@ class _ActionPanelState extends State<_ActionPanel> {
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
-                            vertical: 5,
+                            vertical: 6,
                           ),
                           decoration: BoxDecoration(
                             color: _rir == r ? AppTheme.accent : AppTheme.cardHi,
@@ -2950,6 +3218,9 @@ class _ActionPanelState extends State<_ActionPanel> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                               color: _rir == r
                                   ? const Color(0xFF06220F)
                                   : (_rirPrompt
@@ -2974,81 +3245,7 @@ class _ActionPanelState extends State<_ActionPanel> {
               ],
             ),
           ),
-          // 次数点选（v14）：计时动作没有次数概念，整块收起——
-          // 「完成」记实际用时；单侧动作 chips 走 ±2 步进（每边均分）。
-          if (!timed) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                for (final r in repsChoices)
-                  ChoiceChip(
-                    label: Text('$r'),
-                    selected: _reps == r,
-                    labelStyle: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color:
-                          _reps == r ? const Color(0xFF06220F) : AppTheme.text,
-                    ),
-                    selectedColor: AppTheme.primary,
-                    backgroundColor: AppTheme.cardHi,
-                    side: BorderSide.none,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    onSelected: (_) {
-                      HapticFeedback.selectionClick();
-                      setState(() => _reps = r);
-                    },
-                  ),
-                // 自定义次数（2026-09-26 Arono）：轻重量高次数（12/15+）
-                // 超出计划 ±2 的点选范围时直接键入；选中后 chip 显示实际次数。
-                // 单侧动作键入值就近取偶（保存口径与 chips 一致）。
-                Builder(
-                  builder: (context) {
-                    final custom =
-                        (_reps != null && !repsChoices.contains(_reps))
-                            ? _reps!
-                            : null;
-                    return ChoiceChip(
-                      label: Text(
-                          custom != null ? '$custom' : tx('自定义', en: 'Custom')),
-                      selected: custom != null,
-                      labelStyle: TextStyle(
-                        fontSize: custom != null ? 17 : 14,
-                        fontWeight: FontWeight.w700,
-                        color: custom != null
-                            ? const Color(0xFF06220F)
-                            : AppTheme.textDim,
-                      ),
-                      selectedColor: AppTheme.primary,
-                      backgroundColor: AppTheme.cardHi,
-                      side: BorderSide.none,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      onSelected: (_) {
-                        HapticFeedback.selectionClick();
-                        showRepsInputSheet(
-                          context,
-                          current: _reps ?? ex.rule.repsMin,
-                          onPicked: (v) =>
-                              setState(() => _reps = normalizeTarget(v, ex.logging)),
-                        );
-                      },
-                    );
-                  },
-                ),
-              ],
-            ),
-          ],
-          // 备注入口（默认收起，PRD P0 字段：单组备注）；
-          // <600dp 窄屏压缩时整段收起，给完成按钮留高度。
+          // 备注入口（≥600dp 非紧凑保留整行入口，<600dp 已并入组类型行）。
           if (!compact) ...[
             const SizedBox(height: 8),
             GestureDetector(
@@ -3081,57 +3278,53 @@ class _ActionPanelState extends State<_ActionPanel> {
                 ),
               ),
           ],
-          SizedBox(height: compact ? 8 : 12),
-          // key 仅供 widget 测试定位（test/widget_layout_test.dart），无行为含义。
-          // 计划组练满后按钮变成"加练一组"（加练组按正式组记录），不再是死灰按钮。
-          // 计时动作（v14）：「完成」记录实际用时；旁边「跳过」放弃本次
-          // 计时直接翻组——不落库、不弹窗（红线：训练中禁止弹窗）。
-          if (timed)
-            Row(
-              children: [
-                Expanded(
-                  child: BigButton(
-                    key: const Key('workoutCompleteSet'),
-                    label: doneAll
-                        ? tx('加练一组（正式组）', en: 'Extra Set (Working)')
-                        : tx('完成', en: 'Done'),
-                    color:
-                        _kind == SetKind.failure ? AppTheme.warn : AppTheme.primary,
-                    onPressed: (_saving || widget.holdMark)
-                        ? null
-                        : () => _saveCurrentSet(context),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                TextButton(
-                  onPressed: (_saving || widget.holdMark)
-                      ? null
-                      : () {
-                          HapticFeedback.selectionClick();
-                          // 跳过 = 重起工作计时、不落库（与"切走放弃"同语义）
-                          setState(_armWorkTimer);
-                        },
-                  child: Text(
-                    tx('跳过', en: 'Skip'),
-                    style: const TextStyle(
-                        color: AppTheme.textDim, fontSize: 15),
-                  ),
-                ),
-              ],
-            )
-          else
-            BigButton(
-              key: const Key('workoutCompleteSet'),
-              label: doneAll
-                  ? tx('加练一组（正式组）', en: 'Extra Set (Working)')
-                  : tx('完成本组', en: 'Done'),
-              color: _kind == SetKind.failure ? AppTheme.warn : AppTheme.primary,
-              onPressed: (_saving || widget.holdMark)
-                  ? null
-                  : () => _saveCurrentSet(context),
-            ),
+          if (!widget.pinPrimaryAction) ...[
+            SizedBox(height: compact ? 8 : 12),
+            primaryAction,
+          ],
         ],
       ),
+    );
+
+    if (!widget.pinPrimaryAction) return panelBodyCard;
+
+    return Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, viewport) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: viewport.maxHeight),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.header != null) widget.header!,
+                    panelBodyCard,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        // 钉在滚动区外、SafeArea 内的底部主操作坞：单手拇指区常驻 ≥88dp 完成按钮
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(
+            16,
+            compact ? 8 : 10,
+            16,
+            compact ? 8 : 12,
+          ),
+          decoration: const BoxDecoration(
+            color: AppTheme.card,
+            border: Border(
+              top: BorderSide(color: Color(0x14FFFFFF)),
+            ),
+          ),
+          child: primaryAction,
+        ),
+      ],
     );
   }
 
@@ -3157,6 +3350,7 @@ class _ActionPanelState extends State<_ActionPanel> {
     if (_kind == SetKind.working && _rir == null && !_rirPrompt) {
       HapticFeedback.selectionClick();
       setState(() => _rirPrompt = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollRirIntoView());
       return;
     }
     _saving = true;
@@ -3251,15 +3445,16 @@ class _ActionPanelState extends State<_ActionPanel> {
       },
       child: Container(
         padding: EdgeInsets.symmetric(
-            horizontal: compact ? 10 : 16, vertical: 8),
+            horizontal: compact ? 10 : 14, vertical: 6),
         decoration: BoxDecoration(
-          color: sel ? AppTheme.accent : AppTheme.cardHi,
+          color: sel ? AppTheme.accent : AppTheme.bgDeep,
           borderRadius: BorderRadius.circular(10),
+          border: sel ? null : Border.all(color: const Color(0x18FFFFFF)),
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: compact ? 13 : 15,
+            fontSize: compact ? 12.5 : 14,
             fontWeight: FontWeight.w600,
             color: sel ? const Color(0xFF06220F) : AppTheme.textDim,
           ),
@@ -3293,10 +3488,11 @@ class _ActionPanelState extends State<_ActionPanel> {
         },
         child: Container(
           padding: EdgeInsets.symmetric(
-              horizontal: compact ? 9 : 12, vertical: 8),
+              horizontal: compact ? 9 : 12, vertical: 6),
           decoration: BoxDecoration(
-            color: active ? AppTheme.warn : AppTheme.cardHi,
+            color: active ? AppTheme.warn : AppTheme.bgDeep,
             borderRadius: BorderRadius.circular(10),
+            border: active ? null : Border.all(color: const Color(0x18FFFFFF)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -3310,7 +3506,7 @@ class _ActionPanelState extends State<_ActionPanel> {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: compact ? 13 : 14,
+                  fontSize: compact ? 12.5 : 13.5,
                   fontWeight: FontWeight.w600,
                   color: active ? AppTheme.bgDeep : AppTheme.textDim,
                 ),
@@ -3337,10 +3533,13 @@ class _ActionPanelState extends State<_ActionPanel> {
           setState(() => _noteOpen = !_noteOpen);
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
           decoration: BoxDecoration(
-            color: (hasNote || _noteOpen) ? AppTheme.accent : AppTheme.cardHi,
+            color: (hasNote || _noteOpen) ? AppTheme.accent : AppTheme.bgDeep,
             borderRadius: BorderRadius.circular(10),
+            border: (hasNote || _noteOpen)
+                ? null
+                : Border.all(color: const Color(0x18FFFFFF)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -3356,7 +3555,7 @@ class _ActionPanelState extends State<_ActionPanel> {
               Text(
                 hasNote ? tx('备注 ✓', en: 'Note ✓') : tx('＋备注', en: '+ Note'),
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   color: (hasNote || _noteOpen)
                       ? const Color(0xFF06220F)
@@ -3476,352 +3675,399 @@ class _RestViewState extends State<_RestView> {
         : tx('下一组 · ${exname(ex?.name ?? '')} 第 ${s.workingSetsDone + 1}/$plannedWorking 组：${fmtLoadU(s.weightDraft)} × ${ex?.rule.repsMin}-${ex?.rule.repsMax}$nextUnit',
             en: 'Next · ${exname(ex?.name ?? '')} set ${s.workingSetsDone + 1}/$plannedWorking · ${fmtLoadU(s.weightDraft)} × ${ex?.rule.repsMin}-${ex?.rule.repsMax}$nextUnit');
 
-    // 上半（倒计时）+ 底部操作区装进同一滚动区：装得下时 min-height 撑满
-    // 视口（操作区贴底，与原布局一致）；横屏/矮屏装不下时可滚动，
-    // 「跳过休息，直接开练」不再被挤出屏幕。
     return LayoutBuilder(
       builder: (context, viewport) {
-        // 轻量战报只在竖向空间充裕时显示（调研条目 9）：矮屏（横屏手机）
-        // 保持"倒计时+操作区"的冻结布局不增高——战报默认收起、绝不占屏，
-        // 空间不够时整个收起。
+        // 轻量战报只在竖向空间充裕时显示（调研条目 9）：矮屏（横屏手机/360×400）
+        // 收起战报并整体滚动兜底，确保倒计时与操作区都不被挤出屏。
         final showBrief = viewport.maxHeight >= 480;
-        return SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: viewport.maxHeight),
-          child: IntrinsicHeight(
-            child: Column(
-              children: [
-                // 停练回归在休息页也保留一句说明（非弹窗、不占三要素）。
-                const _LayoffBanner(),
-                // 减载周在休息页也保留一句说明（非弹窗、不占三要素）；
-                // 非减载周完全隐形，不增加休息页高度。
-                const _DeloadBanner(),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+
+        final Widget restHeaderAndTimer = Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // 停练回归与减载周说明（非弹窗、不占三要素；未触发零占位）
+            const _LayoffBanner(),
+            const _DeloadBanner(),
+            Text(
+              tx('组间休息', en: 'Rest'),
+              style: const TextStyle(
+                color: AppTheme.textDim,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            ValueListenableBuilder<int>(
+              valueListenable: s.restRemainingMs,
+              builder: (context, ms, _) {
+                final remain = (ms / 1000).ceil();
+                final frac = s.restTotalMs <= 0 ? 1.0 : ms / s.restTotalMs;
+                final color = frac > 0.2
+                    ? AppTheme.primary
+                    : (frac > 0 ? AppTheme.warn : AppTheme.danger);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: FittedBox(
+                    // 大字体缩放/窄屏下五个字符可能超出屏宽，
+                    // 永不换行，放不下就整体等比缩小，缩小后仍是屏内最大元素。
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      fmtDuration(remain),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: AppTheme.bigNum(
+                        // 下限 56：横屏/矮屏下先给操作区留空间，数字仍远大于页内其他文字
+                        (MediaQuery.sizeOf(context).height *
+                                (_isWide(context) ? 0.20 : 0.15))
+                            .clamp(56.0, 260.0),
+                        color: color,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            // 简约心率小标（2026-10-17）：只进休息页、已连接才出现
+            if (showBrief) ...[
+              const SizedBox(height: 10),
+              const HrRestChip(),
+            ],
+            // 心率自适应建议（P2-F）：矮屏也保留紧凑版，只提示不自动改时
+            _HrRestAdvice(compact: !showBrief),
+            if (showBrief) ...[
+              const SizedBox(height: 10),
+              _RestBrief(),
+              const SizedBox(height: 8),
+              _ProgressNudges(),
+            ],
+            SizedBox(height: showBrief ? 12 : 8),
+            // 超级组提示（v9）
+            if (_sessionInSuperset(s.exercises, s.curExIdx)) ...[
+              Text(
+                tx('⇄ 超级组 · 交替执行', en: '⇄ Superset · alternating'),
+                style: const TextStyle(
+                  color: AppTheme.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
+            // 点"下一组"展开/收起下一组重量调整：加清晰边框与图标提示可点，不新增重复入口
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _weightOpen = !_weightOpen);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.cardHi,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _weightOpen
+                          ? AppTheme.accent.withValues(alpha: 0.5)
+                          : const Color(0x18FFFFFF),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        tx('组间休息', en: 'Rest'),
-                        style: const TextStyle(
-                            color: AppTheme.textDim, fontSize: 18),
-                      ),
-                      const SizedBox(height: 8),
-                      ValueListenableBuilder<int>(
-                        valueListenable: s.restRemainingMs,
-                        builder: (context, ms, _) {
-                          final remain = (ms / 1000).ceil();
-                          final frac = s.restTotalMs <= 0
-                              ? 1.0
-                              : ms / s.restTotalMs;
-                          final color = frac > 0.2
-                              ? AppTheme.primary
-                              : (frac > 0 ? AppTheme.warn : AppTheme.danger);
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: FittedBox(
-                              // 大字体缩放/窄屏下五个字符可能超出屏宽，
-                              // Text 会软换行把末位挤到第二行——
-                              // 永不换行，放不下就整体等比缩小，
-                              // 缩小后仍是屏内最大元素（红线不破）。
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                fmtDuration(remain),
-                                maxLines: 1,
-                                softWrap: false,
-                                style: AppTheme.bigNum(
-                                  // 下限 56（原 72）：横屏/矮屏下先给底部操作区
-                                  // 留出空间，数字仍远大于页内其他文字（18/24 号），
-                                  // 保持屏内最大元素。
-                                  (MediaQuery.of(context).size.height *
-                                          (_isWide(context) ? 0.20 : 0.15))
-                                      .clamp(56.0, 260.0),
-                                  color: color,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      // 简约心率小标（2026-10-17 Arono 拍板）：只进休息页、
-                      // 已连接才出现，♥ + bpm 一行小字不抢主视线——
-                      // 三要素红线不破；点按进设备管理页。
-                      if (showBrief) ...[
-                        const SizedBox(height: 10),
-                        const HrRestChip(),
-                      ],
-                      // 心率自适应建议（P2-F）：已连接且读数偏高/已恢复时
-                      // 多一行小字 + 手动 ±30 秒；未连接时零占位。
-                      // 只给建议，绝不自动改休息时间、绝不弹窗。
-                      // 矮屏（横屏手机，showBrief<480）也保留：恢复与否
-                      // 直接影响训练决策，用紧凑布局不挤占倒计时与操作区。
-                      _HrRestAdvice(compact: !showBrief),
-                      if (showBrief) ...[
-                        const SizedBox(height: 12),
-                        // 轻量战报（调研条目 9，Fast N Fitness 思路）：
-                        // 只放休息等待页、默认收起、点开可展开——
-                        // 绝不进训练计时主界面、绝不默认占屏。
-                        _RestBrief(),
-                      ],
-                      // 渐进主动提醒（2026-09-26 Arono：薄肌渐进超负荷，
-                      // 让人不错过加重机会）：破纪录 / 平台期该加重两条横幅，
-                      // 只在休息等待页出现、小字不上屏主计时——不碰红线。
-                      if (showBrief) ...[
-                        const SizedBox(height: 8),
-                        _ProgressNudges(),
-                      ],
-                      const SizedBox(height: 12),
-                      // 超级组提示（v9）：当前/接下来轮到的动作在超级组里，
-                      // 提醒交替执行方式；不占主视线，小字放在「下一组」上方。
-                      if (_sessionInSuperset(s.exercises, s.curExIdx)) ...[
-                        Text(
-                          tx('⇄ 超级组 · 交替执行', en: '⇄ Superset · alternating'),
+                      Flexible(
+                        child: Text(
+                          nextText,
+                          textAlign: TextAlign.center,
                           style: const TextStyle(
-                            color: AppTheme.primary,
-                            fontSize: 13,
+                            color: AppTheme.text,
+                            fontSize: 16.5,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                      ],
-                      // 点"下一组"展开重量步进：休息中就能调下一组重量
-                      GestureDetector(
-                        onTap: () => setState(() => _weightOpen = !_weightOpen),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.cardHi,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            nextText,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: AppTheme.text,
-                              fontSize: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        _weightOpen
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.tune_rounded,
+                        size: 18,
+                        color:
+                            _weightOpen ? AppTheme.accent : AppTheme.textDim,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_weightOpen)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: Column(
+                  children: [
+                    // 键盘直输入口 + 单位切换（2026-10-17）
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              showWeightInputSheet(context, s);
+                            },
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                            ),
+                            child: Text(
+                              tx('直接输入重量', en: 'Enter Weight'),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      if (_weightOpen) ...[
-                        const SizedBox(height: 10),
-                        // 键盘直输入口 + 单位切换（2026-10-17）：休息中调重量
-                        // 也能一键 kg↔lb，与训练面板大数字旁同款入口
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () {
-                                  HapticFeedback.selectionClick();
-                                  showWeightInputSheet(context, s);
-                                },
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(48),
-                                ),
-                                child: Text(
-                                  tx('直接输入重量', en: 'Enter Weight'),
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: tx(
+                              '点按切换重量单位（kg/lb），历史数据同步换算显示',
+                              en: 'Tap to switch weight unit (kg/lb); history converts too'),
+                          child: OutlinedButton(
+                            onPressed: () {
+                              toggleWeightUnit(context, s);
+                              setState(() {});
+                            },
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(64, 48),
+                              padding: EdgeInsets.zero,
+                            ),
+                            child: Text(
+                              unitLabel(),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
                               ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        for (final step in _steps)
+                          WeightStepButton(
+                            delta: step,
+                            onTap: () => s.setWeightDraft(
+                                nudgedKg(s.weightDraft, step)),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        for (final step in _steps)
+                          WeightStepButton(
+                            delta: -step,
+                            onTap: () => s.setWeightDraft(
+                                nudgedKg(s.weightDraft, -step)),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: () => s.toggleBodyweightDraft(),
+                      child: Text(
+                        s.weightDraft == 0
+                            ? tx('当前：自重', en: 'Current: bodyweight')
+                            : (s.weightDraft < 0
+                                ? tx('当前：${fmtLoadU(s.weightDraft)}（点切自重）',
+                                    en: 'Current: ${fmtLoadU(s.weightDraft)} (tap for bodyweight)')
+                                : tx('改为自重', en: 'Switch to bodyweight')),
+                        style: const TextStyle(
+                          color: AppTheme.textDim,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+
+        final Widget restControlsDock = Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          decoration: const BoxDecoration(
+            color: AppTheme.card,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 组间/练满都常显：休息中觉得状态好就回刚完成的动作再来一组
+              if (s.extraSetExerciseName != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        s.startExtraSet();
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.primary,
+                        side: BorderSide(
+                          color: AppTheme.primary.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.replay,
+                              size: 18,
+                              color: AppTheme.primary,
                             ),
                             const SizedBox(width: 8),
-                            Tooltip(
-                              message: tx(
-                                  '点按切换重量单位（kg/lb），历史数据同步换算显示',
-                                  en: 'Tap to switch weight unit (kg/lb); history converts too'),
-                              child: OutlinedButton(
-                                onPressed: () {
-                                  toggleWeightUnit(context, s);
-                                  setState(() {});
-                                },
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(64, 48),
-                                  padding: EdgeInsets.zero,
-                                ),
-                                child: Text(
-                                  unitLabel(),
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                            Text(
+                              tx(
+                                  '再来一组 · ${exname(s.extraSetExerciseName ?? '')}（继承上次重量）',
+                                  en: 'One More Set · ${exname(s.extraSetExerciseName ?? '')} (last weight)'),
+                              maxLines: 1,
+                              softWrap: false,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.primary,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            for (final step in _steps)
-                              WeightStepButton(
-                                delta: step,
-                                // lb 模式先 snap 0.5lb 网格再加步长（防漂移）
-                                onTap: () => s.setWeightDraft(
-                                    nudgedKg(s.weightDraft, step)),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            for (final step in _steps)
-                              WeightStepButton(
-                                delta: -step,
-                                onTap: () => s.setWeightDraft(
-                                    nudgedKg(s.weightDraft, -step)),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        TextButton(
-                          onPressed: () => s.toggleBodyweightDraft(),
-                          child: Text(
-                            s.weightDraft == 0
-                                ? tx('当前：自重', en: 'Current: bodyweight')
-                                : (s.weightDraft < 0
-                                      ? tx('当前：${fmtLoadU(s.weightDraft)}（点切自重）',
-                                          en: 'Current: ${fmtLoadU(s.weightDraft)} (tap for bodyweight)')
-                                      : tx('改为自重', en: 'Switch to bodyweight')),
-                            style: const TextStyle(
-                              color: AppTheme.textDim,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  decoration: const BoxDecoration(
-                    color: AppTheme.card,
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24),
+                      ),
                     ),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // 组间/练满都常显：休息中觉得状态好就回刚完成的动作再来一组
-                      if (s.extraSetExerciseName != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: SizedBox(
-                            width: double.infinity,
-                            height: 48,
-                            child: OutlinedButton(
-                              onPressed: () {
-                                HapticFeedback.selectionClick();
-                                s.startExtraSet();
-                              },
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppTheme.primary,
-                              ),
-                              // 大字体缩放下长标签放不下：整行（图标+文字）
-                              // 等比缩小而不是折行裁切。
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.replay,
-                                      size: 18,
-                                      color: AppTheme.primary,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      tx(
-                                          '再来一组 · ${exname(s.extraSetExerciseName ?? '')}（继承上次重量）',
-                                          en: 'One More Set · ${exname(s.extraSetExerciseName ?? '')} (last weight)'),
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppTheme.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      Row(
-                        children: [
-                          // 精确闹钟由控制器 onRestAlarmChanged 回调随
-                          // restEndAt 统一重排；训练卡由控制器心跳驱动
-                          _RestActionBtn(
-                            label: tx('-30 秒', en: '-30s'),
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              s.extendRest(-30);
-                            },
-                          ),
-                          const SizedBox(width: 8),
-                          _RestActionBtn(
-                            label: tx('+30 秒', en: '+30s'),
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              s.extendRest(30);
-                            },
-                          ),
-                          const SizedBox(width: 8),
-                          _RestActionBtn(
-                            label: s.isRestPaused
-                                ? tx('继续', en: 'Resume')
-                                : tx('暂停', en: 'Pause'),
-                            foreground: s.isRestPaused
-                                ? AppTheme.primary
-                                : AppTheme.text,
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              s.isRestPaused ? s.resumeRest() : s.pauseRest();
-                            },
-                          ),
-                          const SizedBox(width: 8),
-                          _RestActionBtn(
-                            label: tx('撤销', en: 'Undo'),
-                            foreground: AppTheme.textDim,
-                            weight: FontWeight.w600,
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              s.undoLastSet();
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      BigButton(
-                        label: tx('跳过休息，直接开练', en: 'Skip Rest, Start Lifting'),
-                        height: 80,
-                        onPressed: () {
-                          HapticFeedback.mediumImpact();
-                          c.notify.cancelRest();
-                          s.skipRest();
-                        },
-                      ),
-                    ],
+                ),
+              // 调时（±30 秒） / 暂停继续 / 撤销：视觉分层明确，不增加重复入口
+              Row(
+                children: [
+                  _RestActionBtn(
+                    label: tx('-30 秒', en: '-30s'),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      s.extendRest(-30);
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _RestActionBtn(
+                    label: tx('+30 秒', en: '+30s'),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      s.extendRest(30);
+                    },
+                  ),
+                  const SizedBox(width: 10),
+                  _RestActionBtn(
+                    label: s.isRestPaused
+                        ? tx('继续', en: 'Resume')
+                        : tx('暂停', en: 'Pause'),
+                    icon: s.isRestPaused
+                        ? Icons.play_arrow_rounded
+                        : Icons.pause_rounded,
+                    foreground:
+                        s.isRestPaused ? AppTheme.primary : AppTheme.text,
+                    background: s.isRestPaused
+                        ? AppTheme.primary.withValues(alpha: 0.14)
+                        : AppTheme.cardHi,
+                    borderColor: s.isRestPaused
+                        ? AppTheme.primary.withValues(alpha: 0.5)
+                        : null,
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      s.isRestPaused ? s.resumeRest() : s.pauseRest();
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  _RestActionBtn(
+                    label: tx('撤销', en: 'Undo'),
+                    icon: Icons.undo_rounded,
+                    foreground: AppTheme.textDim,
+                    background: AppTheme.bgDeep,
+                    borderColor: const Color(0x22FFFFFF),
+                    weight: FontWeight.w600,
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      s.undoLastSet();
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              BigButton(
+                label: tx('跳过休息，直接开练', en: 'Skip Rest, Start Lifting'),
+                height: 80,
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
+                  c.notify.cancelRest();
+                  s.skipRest();
+                },
+              ),
+            ],
+          ),
+        );
+
+        if (!showBrief) {
+          // 矮屏/横屏整体可滚，不裁切倒计时也不遮挡心率建议与操作按钮
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: viewport.maxHeight),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: restHeaderAndTimer,
+                  ),
+                  restControlsDock,
+                ],
+              ),
+            ),
+          );
+        }
+
+        // 竖屏常规高度：底部操作区钉底常驻，上方倒计时/下一组/展开调重独立滚动
+        return Column(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, inner) => SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight:
+                          (inner.maxHeight - 16).clamp(0.0, double.infinity),
+                    ),
+                    child: restHeaderAndTimer,
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
-      );
-      }
+            restControlsDock,
+          ],
+        );
+      },
     );
   }
 
   bool _isWide(BuildContext context) =>
-      MediaQuery.of(context).size.width >= 840;
+      MediaQuery.sizeOf(context).width >= 840;
 }
 
 /// 休息页底部操作小按钮（±30 秒 / 暂停 / 撤销）。
@@ -3832,35 +4078,59 @@ class _RestActionBtn extends StatelessWidget {
   const _RestActionBtn({
     required this.label,
     required this.onPressed,
+    this.icon,
     this.foreground,
+    this.background = AppTheme.cardHi,
+    this.borderColor,
     this.weight = FontWeight.w700,
   });
 
   final String label;
   final VoidCallback? onPressed;
+  final IconData? icon;
   final Color? foreground;
+  final Color background;
+  final Color? borderColor;
   final FontWeight weight;
 
   @override
   Widget build(BuildContext context) {
+    final labelText = Text(
+      label,
+      maxLines: 1,
+      softWrap: false,
+      style: TextStyle(
+        fontSize: icon == null ? 15.5 : 13.5,
+        fontWeight: weight,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
     return Expanded(
       child: SizedBox(
         height: 64,
         child: OutlinedButton(
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
-            backgroundColor: AppTheme.cardHi,
-            side: BorderSide.none,
+            backgroundColor: background,
+            side: borderColor == null
+                ? BorderSide.none
+                : BorderSide(color: borderColor!),
             foregroundColor: foreground,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              style: TextStyle(fontSize: 16, fontWeight: weight),
-            ),
+            child: icon == null
+                ? labelText
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, size: 16),
+                      const SizedBox(height: 2),
+                      labelText,
+                    ],
+                  ),
           ),
         ),
       ),

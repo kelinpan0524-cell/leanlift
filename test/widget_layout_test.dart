@@ -275,6 +275,77 @@ void main() {
       expectOnScreen(tester, btn, landscape,
           reason: '横屏下完成本组按钮应可通过滚动到达并点按');
     });
+
+    testWidgets('320×680 大字号 1.2：完成本组无需滚动即在屏内、≥88dp 且可直接点按',
+        (tester) async {
+      const smallLargeText = Size(320, 680);
+      setSurface(tester, smallLargeText, textScale: 1.2);
+      await startLifting(tester);
+      await pumpWorkout(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      expectNoLayoutError(tester);
+
+      final btn = find.byKey(const Key('workoutCompleteSet'));
+      expect(btn, findsOneWidget);
+      expectOnScreen(tester, btn, smallLargeText,
+          reason: '320×680 1.2x 下完成本组必须钉在屏内，无需滚动');
+      expect(tester.getSize(btn).height, greaterThanOrEqualTo(88.0),
+          reason: '冻结基线：完成本组按钮高度 ≥88dp');
+
+      final label = find.descendant(of: btn, matching: find.text('完成本组'));
+      expect(label, findsOneWidget);
+      expectOnScreen(tester, label, smallLargeText,
+          reason: '完成本组文案矩形应完整落在 320×680 屏内');
+      expect(
+        find.ancestor(of: btn, matching: find.byType(SingleChildScrollView)),
+        findsNothing,
+        reason: '单栏下完成本组应钉在滚动区外，常驻底部拇指区',
+      );
+      expect(btn.hitTestable(), findsOneWidget,
+          reason: '完成本组无需滚动即可命中');
+      expect(find.byType(WeightStepButton), findsNWidgets(8),
+          reason: '冻结基线：重量微调仍是 0.5/1.25/2.5/5kg 步进按钮');
+
+      await tester.tap(btn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expectNoLayoutError(tester);
+
+      final rirWarn = find.textContaining('余力没填写');
+      expect(rirWarn, findsOneWidget, reason: '真点按命中完成本组并触发余力提醒');
+      expectOnScreen(tester, rirWarn, smallLargeText,
+          reason: '余力提醒应就近滚动可见');
+    });
+
+    for (final (label, size, scale) in const [
+      ('320×600 大字号 1.2', Size(320, 600), 1.2),
+      ('390×844 标准竖屏', Size(390, 844), 1.0),
+    ]) {
+      testWidgets('$label：完成本组无需滚动在屏内、≥88dp 且可直接点按',
+          (tester) async {
+        setSurface(tester, size, textScale: scale);
+        await startLifting(tester);
+        await pumpWorkout(tester);
+        await tester.pump(const Duration(milliseconds: 50));
+        expectNoLayoutError(tester);
+
+        final btn = find.byKey(const Key('workoutCompleteSet'));
+        expect(btn, findsOneWidget);
+        expectOnScreen(tester, btn, size,
+            reason: '$label 下完成本组必须钉在屏内，无需滚动');
+        expect(tester.getSize(btn).height, greaterThanOrEqualTo(88.0),
+            reason: '冻结基线：完成本组按钮高度 ≥88dp');
+        expect(btn.hitTestable(), findsOneWidget,
+            reason: '$label 下完成本组无需滚动即可命中');
+
+        await tester.tap(btn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expectNoLayoutError(tester);
+        expect(find.textContaining('余力没填写'), findsOneWidget,
+            reason: '真点按命中完成本组并触发余力提醒');
+      });
+    }
   });
 
   // ---------- 休息态 ----------

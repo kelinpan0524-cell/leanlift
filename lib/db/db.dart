@@ -67,17 +67,24 @@ class Db {
   Future<Database> get database {
     final o = _override;
     if (o != null) {
-      // 与生产路径一致：开启外键（级联删除依赖它）
-      return _overrideFuture ??= () async {
+      // 与生产路径一致：开启外键（级联删除依赖它）；失败自清理以便重试
+      final existingOverride = _overrideFuture;
+      if (existingOverride != null) return existingOverride;
+      final f = Future<Database>.sync(() async {
         await o.execute('PRAGMA foreign_keys = ON');
         return o;
-      }();
+      });
+      _overrideFuture = f.catchError((Object e, StackTrace st) {
+        _overrideFuture = null;
+        Error.throwWithStackTrace(e, st);
+      });
+      return _overrideFuture!;
     }
     final existing = _dbFuture;
     if (existing != null) return existing;
-    final dir = getDatabasesPath();
-    final future = dir.then(
-      (d) => openDatabase(
+    final future = Future<Database>.sync(() async {
+      final d = await getDatabasesPath();
+      return openDatabase(
         p.join(d, 'baoji_timer.db'),
         // v9=超级组（superset_tag），v10=全计划顺延（plans.shift_*），
         // v11=动作库 gear，v12=加练标注（sets.is_extra），
@@ -91,13 +98,13 @@ class Db {
         onConfigure: _onConfigure,
         onCreate: (db, v) => createSchema(db),
         onUpgrade: _onUpgrade,
-      ),
-    );
+      );
+    });
     // 失败自清理：首次打开瞬时失败（磁盘满/IO 抖动）后，
     // 下一次调用重新尝试打开，不让同一个 failed Future 缓存到进程结束。
-    _dbFuture = future.catchError((Object e) {
+    _dbFuture = future.catchError((Object e, StackTrace st) {
       _dbFuture = null;
-      throw e;
+      Error.throwWithStackTrace(e, st);
     });
     return _dbFuture!;
   }
@@ -1191,6 +1198,50 @@ class Db {
     final db = await database;
     await db.insert('exercise_meta', meta.toMap(),
         conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// 批量写入动作库标注：单事务 batch 原子提交（全成或全回滚），
+  /// 避免逐行自动提交在中途失败时留下残缺的动作库。
+  /// [ignoreExisting] 为 true 时跳过已有行，不覆盖用户在编辑器里的修改。
+  Future<void> upsertExerciseMetaBatch(
+    Iterable<ExerciseMeta> metas, {
+    bool ignoreExisting = false,
+  }) async {
+    final list = metas.toList(growable: false);
+    if (list.isEmpty) return;
+    final db = await database;
+    final batch = db.batch();
+    final conflict =
+        ignoreExisting ? ConflictAlgorithm.ignore : ConflictAlgorithm.replace;
+    for (final meta in list) {
+      batch.insert('exercise_meta', meta.toMap(), conflictAlgorithm: conflict);
+    }
+    await batch.commit(noResult: true, continueOnError: false);
+  }
+
+  /// 首启原子播种：单事务内判空并批量写入全量内置动作库。
+  /// 任一行失败整事务回滚（表仍为空，下次重试可完整补齐）；
+  /// 表非空时直接返回 false，绝不覆盖已有用户编辑。
+  Future<bool> seedExerciseMetaIfEmpty(Iterable<ExerciseMeta> metas) async {
+    final list = metas.toList(growable: false);
+    if (list.isEmpty) return false;
+    final db = await database;
+    return db.transaction((tx) async {
+      final rows = await tx.rawQuery(
+        'SELECT COUNT(*) AS n FROM exercise_meta',
+      );
+      if ((rows.first['n'] as num).toInt() > 0) return false;
+      final batch = tx.batch();
+      for (final meta in list) {
+        batch.insert(
+          'exercise_meta',
+          meta.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+      await batch.apply(noResult: true, continueOnError: false);
+      return true;
+    });
   }
 
   /// 删除动作库自定义动作（v11：动作库管理页用）。只对词表外沉淀行有意义

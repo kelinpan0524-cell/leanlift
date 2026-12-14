@@ -43,22 +43,36 @@ class PlanRepository extends ChangeNotifier {
 
   /// 全部计划（多计划管理/切换器用）。
   List<Plan> allPlansCache = [];
+  bool _disposed = false;
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   Future<void> reload({bool includeAll = false}) async {
     activePlan = await _db.activePlan();
+    if (_disposed) return;
     if (includeAll) {
       allPlansCache = await _db.allPlans();
+      if (_disposed) return;
     }
     if (activePlan == null) {
       days = [];
       exercisesByDayId = {};
-      notifyListeners();
+      _notify();
       return;
     }
     days = await _db.planDays(activePlan!.id!);
+    if (_disposed) return;
     exercisesByDayId =
         await _db.daysExercisesMap(days.map((d) => d.id!).toList());
-    notifyListeners();
+    _notify();
   }
 
   /// 某计划的全部训练日（不限激活计划）。
@@ -186,12 +200,18 @@ class PlanRepository extends ChangeNotifier {
     return specs;
   }
 
-  /// 把全量内置动作库写入 exercise_meta（App 首启/模板安装时调用，幂等）。
-  Future<void> seedExerciseLibrary() async {
-    for (final m in kExerciseLibrary) {
-      await _db.upsertExerciseMeta(m);
-    }
-  }
+  /// 把全量内置动作库写入 exercise_meta（模板安装等场景调用，单事务原子提交）。
+  /// 默认跳过已有行（ignoreExisting = true），避免覆盖老用户在编辑器里的修改。
+  Future<void> seedExerciseLibrary({bool ignoreExisting = true}) =>
+      _db.upsertExerciseMetaBatch(
+        kExerciseLibrary,
+        ignoreExisting: ignoreExisting,
+      );
+
+  /// 首启原子播种：仅当 exercise_meta 为空时在单事务内写入全量内置动作库，
+  /// 中途失败整体回滚、非空时不覆盖已有用户编辑。
+  Future<bool> seedExerciseLibraryIfEmpty() =>
+      _db.seedExerciseMetaIfEmpty(kExerciseLibrary);
 
   /// 安装计划模板（三分化/五分化/功能性/居家…）。
   /// 查重带来源校验（对齐 installBaojiPlan）：只有同名**且同源（preset）**的模板

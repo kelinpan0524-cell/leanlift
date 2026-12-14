@@ -2,41 +2,46 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app.dart';
 import 'l10n/lang.dart';
-import 'services/diagnostic_log.dart';
 import 'services/update_service.dart';
+import 'ui/launch_gate.dart';
 import 'ui/onboarding_page.dart';
 import 'ui/shell.dart';
 import 'ui/splash_page.dart';
 import 'ui/theme.dart';
 import 'ui/weekly_recap_page.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await SharedPreferences.getInstance();
-  // 本地滚动诊断日志（200 条，不上传）：先装全局异常钩子再启动容器，
-  // 这样启动阶段/首帧的崩溃也能留下线索供下次打开排查。
-  final diag = DiagnosticLog(prefs);
-  diag.install();
-  diag.log('app', 'launch');
-  final container = AppContainer(prefs: prefs, diagOverride: diag);
-  await container.init();
-  runApp(BaojiApp(
-      container: container,
-      onboarded: prefs.getBool('onboarded') == true));
-  // 启动后静默检查更新：失败无声；有新版只在"设置"入口亮红点（不弹窗，
-  // 遵守训练专注红线）。
-  unawaited(UpdateService(container.settings).silentCheck());
+  runApp(
+    LaunchGate(
+      appBuilder: (_, container, onboarded) => BaojiApp(
+        container: container,
+        onboarded: onboarded,
+        showSplash: false,
+      ),
+      onReady: (container) {
+        // 启动后静默检查更新：失败无声；有新版只在"设置"入口亮红点（不弹窗，
+        // 遵守训练专注红线）。
+        unawaited(UpdateService(container.settings).silentCheck());
+      },
+    ),
+  );
 }
 
 class BaojiApp extends StatefulWidget {
-  const BaojiApp({super.key, required this.container, required this.onboarded});
+  const BaojiApp({
+    super.key,
+    required this.container,
+    required this.onboarded,
+    this.showSplash = true,
+  });
 
   final AppContainer container;
   final bool onboarded;
+  final bool showSplash;
 
   @override
   State<BaojiApp> createState() => _BaojiAppState();
@@ -106,12 +111,16 @@ class _BaojiAppState extends State<BaojiApp> {
                 Lang.resolve(settings.langPref, settings.systemLocale) == 'en');
             return child!;
           },
-          // 开机动画先行，播完交叉淡出到首页/引导页
-          home: SplashGate(
-            child: widget.onboarded
-                ? const HomeShell()
-                : const OnboardingPage(),
-          ),
+          // 开机动画先行，播完交叉淡出到首页/引导页（LaunchGate 已播完时直接进主界面）
+          home: widget.showSplash
+              ? SplashGate(
+                  child: widget.onboarded
+                      ? const HomeShell()
+                      : const OnboardingPage(),
+                )
+              : (widget.onboarded
+                  ? const HomeShell()
+                  : const OnboardingPage()),
         );
       }),
     );
